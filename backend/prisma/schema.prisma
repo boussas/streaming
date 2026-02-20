@@ -1,0 +1,306 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  role      Role     @default(STUDENT)
+  avatar    String?
+  bio       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Class relation (for students)
+  classId String?
+  class   Class?  @relation(fields: [classId], references: [id], onDelete: SetNull)
+
+  // Relations
+  courses         Course[]       @relation("TeacherCourses")
+  enrollments     Enrollment[]
+  comments        Comment[]
+  ratings         Rating[]
+  watchHistory    WatchHistory[]
+  playlists       Playlist[]
+  quizSubmissions QuizSubmission[]
+
+  @@index([email])
+  @@index([role])
+  @@index([classId])
+}
+
+model Class {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Students in this class
+  students User[]
+
+  @@index([name])
+}
+
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  courses Course[]
+
+  @@index([slug])
+}
+
+model Tag {
+  id   String @id @default(uuid())
+  name String @unique
+
+  courses CourseTag[]
+}
+
+model Course {
+  id          String       @id @default(uuid())
+  title       String
+  description String
+  thumbnail   String?
+  status      CourseStatus @default(DRAFT)
+  duration    Int          @default(0) // Total duration in seconds
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  teacherId  String
+  teacher    User        @relation("TeacherCourses", fields: [teacherId], references: [id], onDelete: Cascade)
+  categoryId String?
+  category   Category?   @relation(fields: [categoryId], references: [id])
+  
+  videos         Video[]
+  documents      Document[]
+  quizzes        Quiz[]
+  enrollments    Enrollment[]
+  comments       Comment[]
+  ratings        Rating[]
+  tags           CourseTag[]
+
+  @@index([teacherId])
+  @@index([categoryId])
+  @@index([status])
+}
+
+
+model CourseTag {
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tagId    String
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, tagId])
+}
+
+model Video {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  filename    String
+  hlsPath     String?
+  duration    Int      @default(0) // Duration in seconds
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  courseId     String
+  course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  watchHistory WatchHistory[]
+  playlistItems PlaylistVideo[]
+
+  @@index([courseId])
+  @@index([order])
+}
+
+model Enrollment {
+  id         String   @id @default(uuid())
+  enrolledAt DateTime @default(now())
+  progress   Float    @default(0) // 0-100 percentage
+
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@index([userId])
+}
+
+model Rating {
+  id        String   @id @default(uuid())
+  score     Int // 1-5
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+}
+
+model WatchHistory {
+  id          String   @id @default(uuid())
+  progress    Int      @default(0) // Progress in seconds
+  completed   Boolean  @default(false)
+  lastWatched DateTime @default(now())
+
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId String
+  video   Video  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+  @@index([userId])
+  @@index([videoId])
+}
+
+model Playlist {
+  id        String   @id @default(uuid())
+  name      String
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  videos    PlaylistVideo[]
+
+  @@index([userId])
+}
+
+model PlaylistVideo {
+  id    String @id @default(uuid())
+  order Int    @default(0)
+
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  videoId    String
+  video      Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, videoId])
+  @@index([playlistId])
+}
+
+// Course Documents (PDF, slides, etc.)
+model Document {
+  id        String   @id @default(uuid())
+  title     String
+  filename  String
+  filePath  String
+  fileSize  Int
+  mimeType  String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+}
+
+// Quiz System
+model Quiz {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  questions   Question[]
+  submissions QuizSubmission[]
+
+  @@index([courseId])
+}
+
+model Question {
+  id      String @id @default(uuid())
+  content String
+  order   Int    @default(0)
+
+  quizId String
+  quiz   Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  answers Answer[]
+
+  @@index([quizId])
+}
+
+model Answer {
+  id        String  @id @default(uuid())
+  content   String
+  isCorrect Boolean @default(false)
+
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+}
+
+model QuizSubmission {
+  id          String   @id @default(uuid())
+  score       Float
+  answers     Json     // Store user's answers
+  submittedAt DateTime @default(now())
+
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId String
+  quiz   Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, quizId])
+  @@index([userId])
+  @@index([quizId])
+}

@@ -1,0 +1,137 @@
+.course-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-card);
+    border: none;
+    overflow: hidden;
+    text-decoration: none;
+    transition: all var(--transition-normal);
+    height: 320px;
+    border-radius: 15px;
+    border: 1px solid transparent;
+}
+
+.course-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.15);
+    border-color: var(--border-color);
+}
+
+
+.course-card .course-thumbnail {
+    position: relative;
+    overflow: hidden;
+    height: 180px !important;
+    width: 100% !important;
+    border-radius: 0;
+    flex-shrink: 0;
+}
+
+.course-card .course-thumbnail img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--transition-slow);
+    border-radius: 0;
+}
+
+.course-card:hover .course-thumbnail img {
+    transform: scale(1.05);
+}
+
+.thumbnail-placeholder {
+    width: 100%;
+    height: 100%;
+    background: var(--gradient-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.thumbnail-placeholder span {
+    font-size: 3rem;
+    font-weight: 700;
+    color: white;
+}
+
+.course-level {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 2;
+}
+
+.course-content {
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    width: 100%;
+}
+
+.course-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 0.25rem;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.course-teacher {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    margin-bottom: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.course-rating-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.rating-score {
+    font-weight: 800;
+    color: #B4690E;
+    /* Dark orange/brown like common rating styles */
+}
+
+/* Dark mode adjustment if needed, but #B4690E usually works on dark too or needs to be lighter */
+@media (prefers-color-scheme: dark) {
+    .rating-score {
+        color: #f59e0b;
+    }
+}
+
+[data-theme='dark'] .rating-score {
+    color: #f59e0b;
+}
+
+.stars {
+    display: flex;
+    gap: 2px;
+    color: #f59e0b;
+}
+
+.stars svg {
+    width: 14px;
+    height: 14px;
+}
+
+.stars svg.fill-current {
+    fill: currentColor;
+}
+
+.rating-count {
+    color: var(--text-muted);
+    font-weight: 500;
+}

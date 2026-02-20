@@ -1,0 +1,29 @@
+.category-courses-page {
+    padding: 2rem 1.5rem 4rem;
+}
+
+.category-courses-page .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    text-decoration: none;
+    margin-bottom: 1.5rem;
+    transition: color var(--transition-fast);
+}
+
+.category-courses-page .back-link:hover {
+    color: var(--primary);
+}
+
+.category-courses-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.5rem;
+}
+
+@media (max-width: 768px) {
+    .category-courses-grid {
+        grid-template-columns: 1fr;
+    }
+}

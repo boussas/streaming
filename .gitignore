@@ -1,0 +1,82 @@
+# ======================
+# Node.js
+# ======================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ======================
+# Environment variables
+# ======================
+.env
+.env.*
+!.env.example
+
+# ======================
+# Logs
+# ======================
+logs/
+*.log
+
+# ======================
+# OS Files
+# ======================
+.DS_Store
+Thumbs.db
+
+# ======================
+# IDE
+# ======================
+.vscode/
+.idea/
+*.swp
+
+# ======================
+# Build / Dist
+# ======================
+dist/
+build/
+frontend/dist/
+frontend/build/
+backend/dist/
+
+# ======================
+# Coverage (Tests)
+# ======================
+coverage/
+
+
+
+
+uploads/
+public/uploads/
+tmp/
+
+# ======================
+# HLS / Streaming files
+# ======================
+hls/
+*.m3u8
+hls/**/*.ts
+
+# ======================
+# Docker
+# ======================
+docker-compose.override.yml
+
+# ======================
+# AWS / Deployment
+# ======================
+.elasticbeanstalk/
+.ebextensions/
+.aws/
+
+# ======================
+# Misc
+# ======================
+*.pid
+*.seed
+*.pid.lock
+creds

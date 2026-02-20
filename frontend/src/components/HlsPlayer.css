@@ -1,0 +1,13 @@
+.hls-player-container {
+    width: 100%;
+    background: #000;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    --plyr-color-main: var(--primary);
+}
+
+.hls-player-container .plyr {
+    height: 100%;
+    width: 100%;
+}
