@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const http = require('http');
 const cors = require('cors');
 const path = require('path');
 
@@ -17,6 +18,7 @@ const documentRoutes = require('./routes/document.routes');
 const quizRoutes = require('./routes/quiz.routes');
 const adminRoutes = require('./routes/admin.routes');
 const classRoutes = require('./routes/class.routes');
+const livestreamRoutes = require('./routes/livestream.routes');
 
 // Import middlewares
 const errorHandler = require('./middlewares/errorHandler');
@@ -25,7 +27,7 @@ const app = express();
 
 // Middleware
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://localhost:3000'],
+  origin: ['http://localhost:5173', 'http://localhost:3000', 'http://192.168.1.13:5173', 'http://192.168.1.13:3000'],
   credentials: true
 }));
 app.use(express.json());
@@ -61,6 +63,7 @@ app.use('/api/documents', documentRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/classes', classRoutes);
+app.use('/api/livestreams', livestreamRoutes);
 
 
 // Health check
@@ -79,9 +82,16 @@ app.use((req, res) => {
 const PORT = process.env.PORT || 3000;
 
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
+  const server = http.createServer(app);
+
+  // Initialize Socket.IO
+  const { setupSocket } = require('./services/socket');
+  setupSocket(server);
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
     console.log(`📚 API Documentation: http://localhost:${PORT}/api`);
+    console.log(`🔌 Socket.IO ready for live streaming`);
   });
 }
 

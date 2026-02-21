@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FiHome, FiGrid, FiUser, FiLogOut, FiPlay, FiSettings, FiSun, FiMoon, FiBook, FiFolder, FiMenu, FiX } from 'react-icons/fi';
+import { FiHome, FiGrid, FiUser, FiLogOut, FiPlay, FiSettings, FiSun, FiMoon, FiBook, FiFolder, FiMenu, FiX, FiRadio } from 'react-icons/fi';
 import './Navbar.css';
 
 export default function Navbar() {
@@ -76,6 +76,13 @@ export default function Navbar() {
                         </Link>
                     )}
 
+                    {(isTeacher || isAdmin) && (
+                        <Link to="/live/broadcast" className="nav-link nav-link-live">
+                            <FiRadio />
+                            <span>Live</span>
+                        </Link>
+                    )}
+
                     {isAdmin && (
                         <Link to="/admin" className="nav-link">
                             <FiSettings />
@@ -139,6 +146,11 @@ export default function Navbar() {
                     {isTeacher && !isAdmin && (
                         <Link to="/teacher" className="mobile-link">
                             <FiSettings /> Mes Cours
+                        </Link>
+                    )}
+                    {(isTeacher || isAdmin) && (
+                        <Link to="/live/broadcast" className="mobile-link">
+                            <FiRadio /> Live
                         </Link>
                     )}
                     {isAdmin && (

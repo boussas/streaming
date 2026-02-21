@@ -62,6 +62,15 @@
     background: var(--bg-hover);
 }
 
+.nav-link-live {
+    color: #ef4444;
+}
+
+.nav-link-live:hover {
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.1);
+}
+
 .navbar-auth {
     display: flex;
     align-items: center;

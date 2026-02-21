@@ -1,15 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
-import { coursesAPI, categoriesAPI } from '../services/api';
+import { Link } from 'react-router-dom';
+import { coursesAPI, categoriesAPI, livestreamAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import CourseCard from '../components/CourseCard';
-import { FiSearch, FiFilter, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { FiSearch, FiFilter, FiChevronLeft, FiChevronRight, FiCircle, FiUsers } from 'react-icons/fi';
 import './Home.css';
+import './LiveStream.css';
 
 export default function Home() {
     const { user } = useAuth();
     const [courses, setCourses] = useState([]);
     const [categories, setCategories] = useState([]);
     const [recommendations, setRecommendations] = useState([]);
+    const [liveStreams, setLiveStreams] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('');
@@ -30,12 +33,14 @@ export default function Home() {
 
     const loadData = async () => {
         try {
-            const [coursesRes, categoriesRes] = await Promise.all([
+            const [coursesRes, categoriesRes, liveRes] = await Promise.all([
                 coursesAPI.getAll(),
-                categoriesAPI.getAll()
+                categoriesAPI.getAll(),
+                livestreamAPI.getAll({ status: 'LIVE' }).catch(() => ({ data: { streams: [] } }))
             ]);
             setCourses(coursesRes.data.courses);
             setCategories(categoriesRes.data.categories);
+            setLiveStreams(liveRes.data.streams || []);
         } catch (error) {
             console.error('Error loading data:', error);
         } finally {
@@ -93,6 +98,42 @@ export default function Home() {
                     </div>
                 </div>
             </section>
+
+            {/* Live Now */}
+            {liveStreams.length > 0 && (
+                <section className="container live-now-section">
+                    <h2>
+                        En direct
+                        <span className="live-now-badge">
+                            <FiCircle className="live-dot" />
+                            {liveStreams.length} LIVE
+                        </span>
+                    </h2>
+                    <div className="live-streams-grid">
+                        {liveStreams.map(s => (
+                            <Link to={`/live/${s.id}`} key={s.id} className="live-stream-card is-live">
+                                <div className="live-stream-card-header">
+                                    <span className="live-badge">
+                                        <FiCircle className="live-dot" /> LIVE
+                                    </span>
+                                </div>
+                                <div className="live-stream-card-body">
+                                    <h3>{s.title}</h3>
+                                    {s.course && <p>{s.course.title}</p>}
+                                </div>
+                                <div className="live-stream-card-footer">
+                                    <span className="live-stream-teacher">
+                                        {s.teacher?.firstName} {s.teacher?.lastName}
+                                    </span>
+                                    <span className="live-stream-viewers">
+                                        <FiUsers /> {s.viewerCount}
+                                    </span>
+                                </div>
+                            </Link>
+                        ))}
+                    </div>
+                </section>
+            )}
 
             {/* Categories */}
             <section className="container">

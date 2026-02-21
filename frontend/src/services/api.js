@@ -172,3 +172,12 @@ export const classesAPI = {
     removeStudent: (classId, studentId) => api.delete(`/classes/${classId}/students/${studentId}`),
     getUnassignedStudents: () => api.get('/classes/unassigned-students')
 };
+
+export const livestreamAPI = {
+    create: (data) => api.post('/livestreams', data),
+    getAll: (params) => api.get('/livestreams', { params }),
+    getMy: () => api.get('/livestreams/my'),
+    getById: (id) => api.get(`/livestreams/${id}`),
+    update: (id, data) => api.patch(`/livestreams/${id}`, data),
+    delete: (id) => api.delete(`/livestreams/${id}`)
+};

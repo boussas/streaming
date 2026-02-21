@@ -19,6 +19,12 @@ enum CourseStatus {
   ARCHIVED
 }
 
+enum StreamStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -43,6 +49,7 @@ model User {
   watchHistory    WatchHistory[]
   playlists       Playlist[]
   quizSubmissions QuizSubmission[]
+  liveStreams      LiveStream[]     @relation("TeacherStreams")
 
   @@index([email])
   @@index([role])
@@ -104,6 +111,7 @@ model Course {
   comments       Comment[]
   ratings        Rating[]
   tags           CourseTag[]
+  liveStreams     LiveStream[]
 
   @@index([teacherId])
   @@index([categoryId])
@@ -303,4 +311,27 @@ model QuizSubmission {
   @@unique([userId, quizId])
   @@index([userId])
   @@index([quizId])
+}
+
+model LiveStream {
+  id          String       @id @default(uuid())
+  title       String
+  description String?
+  streamKey   String       @unique @default(uuid())
+  status      StreamStatus @default(SCHEDULED)
+  startedAt   DateTime?
+  endedAt     DateTime?
+  viewerCount Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  teacherId String
+  teacher   User   @relation("TeacherStreams", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  courseId String?
+  course   Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([teacherId])
+  @@index([status])
+  @@index([streamKey])
 }
