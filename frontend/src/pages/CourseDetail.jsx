@@ -1,451 +1,567 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { coursesAPI, videosAPI, commentsAPI, ratingsAPI, playlistsAPI, documentsAPI, quizzesAPI } from '../services/api';
-import HlsPlayer from '../components/HlsPlayer';
-import { FiUser, FiClock, FiUsers, FiStar, FiPlay, FiCheck, FiSend, FiPlus, FiX, FiFileText, FiHelpCircle, FiDownload, FiChevronDown, FiChevronUp } from 'react-icons/fi';
-import './CourseDetail.css';
+import { useState, useEffect, useRef } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { io } from "socket.io-client";
+import { useAuth } from "../context/AuthContext";
+import {
+  coursesAPI,
+  videosAPI,
+  commentsAPI,
+  ratingsAPI,
+  playlistsAPI,
+  documentsAPI,
+  quizzesAPI,
+} from "../services/api";
+import HlsPlayer from "../components/HlsPlayer";
+import {
+  FiUser,
+  FiClock,
+  FiUsers,
+  FiStar,
+  FiPlay,
+  FiCheck,
+  FiSend,
+  FiPlus,
+  FiX,
+  FiFileText,
+  FiHelpCircle,
+  FiDownload,
+  FiChevronDown,
+  FiChevronUp,
+  FiEye,
+} from "react-icons/fi";
+import "./CourseDetail.css";
 
 export default function CourseDetail() {
-    const { id } = useParams();
-    const navigate = useNavigate();
-    const { user, isAuthenticated } = useAuth();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
 
-    const [course, setCourse] = useState(null);
-    const [currentVideo, setCurrentVideo] = useState(null);
-    const [comments, setComments] = useState([]);
-    const [newComment, setNewComment] = useState('');
-    const [userRating, setUserRating] = useState(0);
-    const [loading, setLoading] = useState(true);
+  const [course, setCourse] = useState(null);
+  const [currentVideo, setCurrentVideo] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [newComment, setNewComment] = useState("");
+  const [userRating, setUserRating] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-    // Documents and Quizzes
-    const [documents, setDocuments] = useState([]);
-    const [quizzes, setQuizzes] = useState([]);
-    const [showDocuments, setShowDocuments] = useState(false);
-    const [showQuizzes, setShowQuizzes] = useState(false);
+  // Documents and Quizzes
+  const [documents, setDocuments] = useState([]);
+  const [quizzes, setQuizzes] = useState([]);
+  const [showDocuments, setShowDocuments] = useState(false);
+  const [showQuizzes, setShowQuizzes] = useState(false);
 
-    // Playlist modal
-    const [showPlaylistModal, setShowPlaylistModal] = useState(false);
-    const [selectedVideoForPlaylist, setSelectedVideoForPlaylist] = useState(null);
-    const [playlists, setPlaylists] = useState([]);
-    const [loadingPlaylists, setLoadingPlaylists] = useState(false);
+  // Playlist modal
+  const [showPlaylistModal, setShowPlaylistModal] = useState(false);
+  const [selectedVideoForPlaylist, setSelectedVideoForPlaylist] =
+    useState(null);
+  const [playlists, setPlaylists] = useState([]);
+  const [loadingPlaylists, setLoadingPlaylists] = useState(false);
 
-    useEffect(() => {
-        loadCourse();
-    }, [id]);
+  // Live Viewer Count
+  const [liveVideoViewers, setLiveVideoViewers] = useState(0);
+  const socketRef = useRef(null);
 
-    const loadCourse = async () => {
+  useEffect(() => {
+    loadCourse();
+  }, [id]);
+
+  const loadCourse = async () => {
+    try {
+      const [courseRes, commentsRes] = await Promise.all([
+        coursesAPI.getById(id),
+        commentsAPI.getByCourse(id),
+      ]);
+
+      setCourse(courseRes.data.course);
+      setComments(commentsRes.data.comments);
+
+      if (courseRes.data.course.videos?.length > 0) {
+        setCurrentVideo(courseRes.data.course.videos[0]);
+      }
+
+      // Load documents and quizzes
+      try {
+        const [docsRes, quizzesRes] = await Promise.all([
+          documentsAPI.getByCourse(id),
+          quizzesAPI.getByCourse(id),
+        ]);
+        setDocuments(docsRes.data.documents || []);
+        setQuizzes(quizzesRes.data.quizzes || []);
+      } catch (e) {}
+
+      if (isAuthenticated) {
         try {
-            const [courseRes, commentsRes] = await Promise.all([
-                coursesAPI.getById(id),
-                commentsAPI.getByCourse(id)
-            ]);
+          const ratingRes = await ratingsAPI.getMyRating(id);
+          if (ratingRes.data.rating) {
+            setUserRating(ratingRes.data.rating);
+          }
+        } catch (e) {}
+      }
+    } catch (error) {
+      console.error("Error loading course:", error);
+      navigate("/");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-            setCourse(courseRes.data.course);
-            setComments(commentsRes.data.comments);
-
-            if (courseRes.data.course.videos?.length > 0) {
-                setCurrentVideo(courseRes.data.course.videos[0]);
-            }
-
-            // Load documents and quizzes
-            try {
-                const [docsRes, quizzesRes] = await Promise.all([
-                    documentsAPI.getByCourse(id),
-                    quizzesAPI.getByCourse(id)
-                ]);
-                setDocuments(docsRes.data.documents || []);
-                setQuizzes(quizzesRes.data.quizzes || []);
-            } catch (e) { }
-
-            if (isAuthenticated) {
-                try {
-                    const ratingRes = await ratingsAPI.getMyRating(id);
-                    if (ratingRes.data.rating) {
-                        setUserRating(ratingRes.data.rating);
-                    }
-                } catch (e) { }
-            }
-        } catch (error) {
-            console.error('Error loading course:', error);
-            navigate('/');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleEnroll = async () => {
-        if (!isAuthenticated) {
-            navigate('/login');
-            return;
-        }
-
-        try {
-            await coursesAPI.enroll(id);
-            setCourse({ ...course, isEnrolled: true });
-        } catch (error) {
-            console.error('Enroll error:', error);
-        }
-    };
-
-    const handleUnenroll = async () => {
-        if (!window.confirm('Voulez-vous vraiment vous désinscrire de ce cours ?')) return;
-
-        try {
-            await coursesAPI.unenroll(id);
-            setCourse({ ...course, isEnrolled: false });
-        } catch (error) {
-            console.error('Unenroll error:', error);
-        }
-    };
-
-    const handleVideoProgress = async (data) => {
-        if (!isAuthenticated || !currentVideo) return;
-
-        // Update every 10 seconds
-        const currentSec = Math.floor(data.currentTime);
-        if (currentSec > 0 && currentSec % 10 === 0) {
-            try {
-                await videosAPI.updateProgress(
-                    currentVideo.id,
-                    currentSec,
-                    data.percent >= 90
-                );
-            } catch (e) { }
-        }
-    };
-
-    const handleRating = async (score) => {
-        if (!isAuthenticated) {
-            navigate('/login');
-            return;
-        }
-
-        try {
-            await ratingsAPI.rate(id, score);
-            setUserRating(score);
-        } catch (error) {
-            console.error('Rating error:', error);
-        }
-    };
-
-    const handleComment = async (e) => {
-        e.preventDefault();
-        if (!newComment.trim()) return;
-
-        try {
-            const res = await commentsAPI.create(id, newComment);
-            setComments([res.data.comment, ...comments]);
-            setNewComment('');
-        } catch (error) {
-            console.error('Comment error:', error);
-        }
-    };
-
-    // Playlist functions
-    const openPlaylistModal = async (video = null) => {
-        if (!isAuthenticated) {
-            navigate('/login');
-            return;
-        }
-
-        if (video) {
-            setSelectedVideoForPlaylist(video);
-        } else if (currentVideo) {
-            setSelectedVideoForPlaylist(currentVideo);
-        } else {
-            return; // Should not happen if button is on video
-        }
-
-        setShowPlaylistModal(true);
-        setLoadingPlaylists(true);
-
-        try {
-            const res = await playlistsAPI.getAll();
-            setPlaylists(res.data.playlists);
-        } catch (error) {
-            console.error('Error loading playlists:', error);
-        } finally {
-            setLoadingPlaylists(false);
-        }
-    };
-
-    const addToPlaylist = async (playlistId) => {
-        if (!selectedVideoForPlaylist) return;
-
-        try {
-            await playlistsAPI.addVideo(playlistId, selectedVideoForPlaylist.id);
-            setShowPlaylistModal(false);
-            setSelectedVideoForPlaylist(null);
-            alert('Vidéo ajoutée à la playlist !');
-        } catch (error) {
-            if (error.response?.data?.error === 'Video already in playlist') {
-                alert('Cette vidéo est déjà dans cette playlist');
-            } else {
-                console.error('Error adding to playlist:', error);
-            }
-        }
-    };
-
-    const formatDuration = (seconds) => {
-        const mins = Math.floor(seconds / 60);
-        const secs = seconds % 60;
-        return `${mins}:${secs.toString().padStart(2, '0')}`;
-    };
-
-    if (loading) {
-        return (
-            <div className="loader">
-                <div className="spinner"></div>
-            </div>
-        );
+  // Setup Socket connection for Live Video Viewer Count
+  useEffect(() => {
+    if (!process.env.NODE_ENV || process.env.NODE_ENV === "development") {
+      // Avoid connecting in some strict modes unnecessarily if not needed, but we connect here.
     }
 
-    if (!course) return null;
+    const token = localStorage.getItem("token");
+    const socket = io(`http://${window.location.hostname}:3000`, {
+      auth: { token },
+    });
 
+    socket.on("connect", () => {
+      console.log("Video Viewer socket connected");
+    });
+
+    socket.on("video:viewers", (data) => {
+      setLiveVideoViewers(data.viewerCount);
+    });
+
+    socketRef.current = socket;
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+    };
+  }, []);
+
+  // Handle joining and leaving video rooms
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (!socket || !currentVideo) return;
+
+    // Join the new video room
+    socket.emit("video:join", { videoId: currentVideo.id });
+
+    return () => {
+      // Leave the room when the current video changes or component unmounts
+      socket.emit("video:leave", { videoId: currentVideo.id });
+      setLiveVideoViewers(0);
+    };
+  }, [currentVideo]);
+
+  const handleEnroll = async () => {
+    if (!isAuthenticated) {
+      navigate("/login");
+      return;
+    }
+
+    try {
+      await coursesAPI.enroll(id);
+      setCourse({ ...course, isEnrolled: true });
+    } catch (error) {
+      console.error("Enroll error:", error);
+    }
+  };
+
+  const handleUnenroll = async () => {
+    if (!window.confirm("Voulez-vous vraiment vous désinscrire de ce cours ?"))
+      return;
+
+    try {
+      await coursesAPI.unenroll(id);
+      setCourse({ ...course, isEnrolled: false });
+    } catch (error) {
+      console.error("Unenroll error:", error);
+    }
+  };
+
+  const handleVideoProgress = async (data) => {
+    if (!isAuthenticated || !currentVideo) return;
+
+    // Update every 10 seconds
+    const currentSec = Math.floor(data.currentTime);
+    if (currentSec > 0 && currentSec % 10 === 0) {
+      try {
+        await videosAPI.updateProgress(
+          currentVideo.id,
+          currentSec,
+          data.percent >= 90,
+        );
+      } catch (e) {}
+    }
+  };
+
+  const handleRating = async (score) => {
+    if (!isAuthenticated) {
+      navigate("/login");
+      return;
+    }
+
+    try {
+      await ratingsAPI.rate(id, score);
+      setUserRating(score);
+    } catch (error) {
+      console.error("Rating error:", error);
+    }
+  };
+
+  const handleComment = async (e) => {
+    e.preventDefault();
+    if (!newComment.trim()) return;
+
+    try {
+      const res = await commentsAPI.create(id, newComment);
+      setComments([res.data.comment, ...comments]);
+      setNewComment("");
+    } catch (error) {
+      console.error("Comment error:", error);
+    }
+  };
+
+  // Playlist functions
+  const openPlaylistModal = async (video = null) => {
+    if (!isAuthenticated) {
+      navigate("/login");
+      return;
+    }
+
+    if (video) {
+      setSelectedVideoForPlaylist(video);
+    } else if (currentVideo) {
+      setSelectedVideoForPlaylist(currentVideo);
+    } else {
+      return; // Should not happen if button is on video
+    }
+
+    setShowPlaylistModal(true);
+    setLoadingPlaylists(true);
+
+    try {
+      const res = await playlistsAPI.getAll();
+      setPlaylists(res.data.playlists);
+    } catch (error) {
+      console.error("Error loading playlists:", error);
+    } finally {
+      setLoadingPlaylists(false);
+    }
+  };
+
+  const addToPlaylist = async (playlistId) => {
+    if (!selectedVideoForPlaylist) return;
+
+    try {
+      await playlistsAPI.addVideo(playlistId, selectedVideoForPlaylist.id);
+      setShowPlaylistModal(false);
+      setSelectedVideoForPlaylist(null);
+      alert("Vidéo ajoutée à la playlist !");
+    } catch (error) {
+      if (error.response?.data?.error === "Video already in playlist") {
+        alert("Cette vidéo est déjà dans cette playlist");
+      } else {
+        console.error("Error adding to playlist:", error);
+      }
+    }
+  };
+
+  const formatDuration = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  if (loading) {
     return (
-        <div className="course-detail">
-            <div className="course-main">
-                {/* Video Player */}
-                <div className="video-section">
-                    {currentVideo?.hlsPath ? (
-                        <HlsPlayer
-                            key={currentVideo.id}
-                            src={currentVideo.hlsPath}
-                            onProgress={handleVideoProgress}
-                        />
-                    ) : (
-                        <div className="video-placeholder">
-                            <FiPlay size={48} />
-                            <p>Sélectionnez une vidéo</p>
-                        </div>
-                    )}
+      <div className="loader">
+        <div className="spinner"></div>
+      </div>
+    );
+  }
+
+  if (!course) return null;
+
+  return (
+    <div className="course-detail">
+      <div className="course-main">
+        {/* Video Player */}
+        <div className="video-section">
+          {currentVideo?.hlsPath ? (
+            <HlsPlayer
+              key={currentVideo.id}
+              src={currentVideo.hlsPath}
+              onProgress={handleVideoProgress}
+            />
+          ) : (
+            <div className="video-placeholder">
+              <FiPlay size={48} />
+              <p>Sélectionnez une vidéo</p>
+            </div>
+          )}
+        </div>
+
+        {/* Course Info */}
+        <div className="course-info">
+          <h1>{course.title}</h1>
+
+          <div className="course-meta">
+            <span>
+              <FiUser /> {course.teacher?.firstName} {course.teacher?.lastName}
+            </span>
+            <span>
+              <FiUsers /> {course._count?.enrollments} étudiants
+            </span>
+            <span>
+              <FiStar /> {course.averageRating || "N/A"}
+            </span>
+
+            {currentVideo && liveVideoViewers > 0 && (
+              <span
+                className="live-viewers-badge"
+                title="Personnes regardant cette vidéo en ce moment"
+              >
+                <span className="live-dot-pulse"></span>
+                <FiEye /> {liveVideoViewers}{" "}
+                {liveVideoViewers > 1
+                  ? "personnes regardent"
+                  : "personne regarde"}
+              </span>
+            )}
+          </div>
+
+          <p className="course-description">{course.description}</p>
+
+          <div className="course-actions-row">
+            {!course.isEnrolled && user?.role === "STUDENT" && (
+              <button className="btn btn-primary" onClick={handleEnroll}>
+                S'inscrire au cours
+              </button>
+            )}
+            {course.isEnrolled && user?.role === "STUDENT" && (
+              <button
+                className="btn btn-secondary danger"
+                onClick={handleUnenroll}
+              >
+                Se désinscrire
+              </button>
+            )}
+
+            {isAuthenticated && currentVideo && (
+              <button
+                className="btn btn-secondary"
+                onClick={() => openPlaylistModal(currentVideo)}
+              >
+                <FiPlus /> Ajouter la vidéo à une playlist
+              </button>
+            )}
+          </div>
+
+          {/* Rating */}
+          {isAuthenticated && course.isEnrolled && (
+            <div className="rating-section">
+              <h4>Noter ce cours</h4>
+              <div className="rating-stars">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    className={`star-btn ${star <= userRating ? "active" : ""}`}
+                    onClick={() => handleRating(star)}
+                  >
+                    <FiStar />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Comments */}
+        <div className="comments-section">
+          <h3>Commentaires ({comments.length})</h3>
+
+          {isAuthenticated && (
+            <form onSubmit={handleComment} className="comment-form">
+              <input
+                type="text"
+                className="input"
+                placeholder="Ajouter un commentaire..."
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+              />
+              <button type="submit" className="btn btn-primary">
+                <FiSend />
+              </button>
+            </form>
+          )}
+
+          <div className="comments-list">
+            {comments.map((comment) => (
+              <div key={comment.id} className="comment">
+                <div className="comment-avatar">
+                  {comment.user?.firstName?.[0]}
+                  {comment.user?.lastName?.[0]}
                 </div>
-
-                {/* Course Info */}
-                <div className="course-info">
-                    <h1>{course.title}</h1>
-
-                    <div className="course-meta">
-                        <span><FiUser /> {course.teacher?.firstName} {course.teacher?.lastName}</span>
-                        <span><FiUsers /> {course._count?.enrollments} étudiants</span>
-                        <span><FiStar /> {course.averageRating || 'N/A'}</span>
-                    </div>
-
-                    <p className="course-description">{course.description}</p>
-
-                    <div className="course-actions-row">
-                        {!course.isEnrolled && user?.role === 'STUDENT' && (
-                            <button className="btn btn-primary" onClick={handleEnroll}>
-                                S'inscrire au cours
-                            </button>
-                        )}
-                        {course.isEnrolled && user?.role === 'STUDENT' && (
-                            <button className="btn btn-secondary danger" onClick={handleUnenroll}>
-                                Se désinscrire
-                            </button>
-                        )}
-
-                        {isAuthenticated && currentVideo && (
-                            <button className="btn btn-secondary" onClick={() => openPlaylistModal(currentVideo)}>
-                                <FiPlus /> Ajouter la vidéo à une playlist
-                            </button>
-                        )}
-                    </div>
-
-                    {/* Rating */}
-                    {isAuthenticated && course.isEnrolled && (
-                        <div className="rating-section">
-                            <h4>Noter ce cours</h4>
-                            <div className="rating-stars">
-                                {[1, 2, 3, 4, 5].map(star => (
-                                    <button
-                                        key={star}
-                                        className={`star-btn ${star <= userRating ? 'active' : ''}`}
-                                        onClick={() => handleRating(star)}
-                                    >
-                                        <FiStar />
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                <div className="comment-content">
+                  <span className="comment-author">
+                    {comment.user?.firstName} {comment.user?.lastName}
+                  </span>
+                  <p>{comment.content}</p>
                 </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
 
-                {/* Comments */}
-                <div className="comments-section">
-                    <h3>Commentaires ({comments.length})</h3>
+      {/* Sidebar - Video List */}
+      <aside className="course-sidebar">
+        <h3>Contenu du cours</h3>
+        <div className="video-list">
+          {course.videos?.map((video, index) => (
+            <button
+              key={video.id}
+              className={`video-item ${currentVideo?.id === video.id ? "active" : ""}`}
+              onClick={() => setCurrentVideo(video)}
+            >
+              <span className="video-number">{index + 1}</span>
+              <div className="video-info">
+                <span className="video-title">{video.title}</span>
+                <span className="video-duration">
+                  <FiClock /> {formatDuration(video.duration)}
+                </span>
+              </div>
+              <div
+                className="video-actions-hover"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPlaylistModal(video);
+                }}
+              >
+                <FiPlus title="Ajouter à une playlist" />
+              </div>
+            </button>
+          ))}
+        </div>
 
-                    {isAuthenticated && (
-                        <form onSubmit={handleComment} className="comment-form">
-                            <input
-                                type="text"
-                                className="input"
-                                placeholder="Ajouter un commentaire..."
-                                value={newComment}
-                                onChange={(e) => setNewComment(e.target.value)}
-                            />
-                            <button type="submit" className="btn btn-primary">
-                                <FiSend />
-                            </button>
-                        </form>
-                    )}
+        {/* Documents Section */}
+        {documents.length > 0 && (
+          <div className="sidebar-section">
+            <button
+              className="section-toggle"
+              onClick={() => setShowDocuments(!showDocuments)}
+            >
+              <FiFileText />
+              <span>Documents ({documents.length})</span>
+              {showDocuments ? <FiChevronUp /> : <FiChevronDown />}
+            </button>
+            {showDocuments && (
+              <div className="documents-list">
+                {documents.map((doc) => (
+                  <a
+                    key={doc.id}
+                    href={`/uploads/documents/${doc.filename}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="document-item"
+                  >
+                    <FiFileText />
+                    <span className="doc-title">{doc.title}</span>
+                    <FiDownload className="download-icon" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
-                    <div className="comments-list">
-                        {comments.map(comment => (
-                            <div key={comment.id} className="comment">
-                                <div className="comment-avatar">
-                                    {comment.user?.firstName?.[0]}{comment.user?.lastName?.[0]}
-                                </div>
-                                <div className="comment-content">
-                                    <span className="comment-author">
-                                        {comment.user?.firstName} {comment.user?.lastName}
-                                    </span>
-                                    <p>{comment.content}</p>
-                                </div>
-                            </div>
-                        ))}
+        {/* Quizzes Section */}
+        {quizzes.length > 0 && (
+          <div className="sidebar-section">
+            <button
+              className="section-toggle"
+              onClick={() => setShowQuizzes(!showQuizzes)}
+            >
+              <FiHelpCircle />
+              <span>Quiz ({quizzes.length})</span>
+              {showQuizzes ? <FiChevronUp /> : <FiChevronDown />}
+            </button>
+            {showQuizzes && (
+              <div className="quizzes-list">
+                {quizzes.map((quiz) => (
+                  <Link
+                    key={quiz.id}
+                    to={`/quizzes/${quiz.id}`}
+                    className="quiz-item"
+                  >
+                    <FiHelpCircle />
+                    <div className="quiz-info">
+                      <span className="quiz-title">{quiz.title}</span>
+                      <span className="quiz-meta">
+                        {quiz._count?.questions || 0} questions
+                      </span>
                     </div>
-                </div>
+                    <FiPlay className="start-icon" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </aside>
+
+      {/* Playlist Modal */}
+      {showPlaylistModal && (
+        <div
+          className="modal-overlay"
+          onClick={() => setShowPlaylistModal(false)}
+        >
+          <div
+            className="modal playlist-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h2>Ajouter à une playlist</h2>
+              <button
+                className="btn-icon"
+                onClick={() => setShowPlaylistModal(false)}
+              >
+                <FiX />
+              </button>
             </div>
 
-            {/* Sidebar - Video List */}
-            <aside className="course-sidebar">
-                <h3>Contenu du cours</h3>
-                <div className="video-list">
-                    {course.videos?.map((video, index) => (
-                        <button
-                            key={video.id}
-                            className={`video-item ${currentVideo?.id === video.id ? 'active' : ''}`}
-                            onClick={() => setCurrentVideo(video)}
-                        >
-                            <span className="video-number">{index + 1}</span>
-                            <div className="video-info">
-                                <span className="video-title">{video.title}</span>
-                                <span className="video-duration">
-                                    <FiClock /> {formatDuration(video.duration)}
-                                </span>
-                            </div>
-                            <div className="video-actions-hover" onClick={(e) => { e.stopPropagation(); openPlaylistModal(video); }}>
-                                <FiPlus title="Ajouter à une playlist" />
-                            </div>
-
-                        </button>
-                    ))}
-                </div>
-
-                {/* Documents Section */}
-                {
-                    documents.length > 0 && (
-                        <div className="sidebar-section">
-                            <button
-                                className="section-toggle"
-                                onClick={() => setShowDocuments(!showDocuments)}
-                            >
-                                <FiFileText />
-                                <span>Documents ({documents.length})</span>
-                                {showDocuments ? <FiChevronUp /> : <FiChevronDown />}
-                            </button>
-                            {showDocuments && (
-                                <div className="documents-list">
-                                    {documents.map(doc => (
-                                        <a
-                                            key={doc.id}
-                                            href={`/uploads/documents/${doc.filename}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="document-item"
-                                        >
-                                            <FiFileText />
-                                            <span className="doc-title">{doc.title}</span>
-                                            <FiDownload className="download-icon" />
-                                        </a>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    )
-                }
-
-                {/* Quizzes Section */}
-                {
-                    quizzes.length > 0 && (
-                        <div className="sidebar-section">
-                            <button
-                                className="section-toggle"
-                                onClick={() => setShowQuizzes(!showQuizzes)}
-                            >
-                                <FiHelpCircle />
-                                <span>Quiz ({quizzes.length})</span>
-                                {showQuizzes ? <FiChevronUp /> : <FiChevronDown />}
-                            </button>
-                            {showQuizzes && (
-                                <div className="quizzes-list">
-                                    {quizzes.map(quiz => (
-                                        <Link
-                                            key={quiz.id}
-                                            to={`/quizzes/${quiz.id}`}
-                                            className="quiz-item"
-                                        >
-                                            <FiHelpCircle />
-                                            <div className="quiz-info">
-                                                <span className="quiz-title">{quiz.title}</span>
-                                                <span className="quiz-meta">{quiz._count?.questions || 0} questions</span>
-                                            </div>
-                                            <FiPlay className="start-icon" />
-                                        </Link>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    )
-                }
-            </aside >
-
-            {/* Playlist Modal */}
-            {
-                showPlaylistModal && (
-                    <div className="modal-overlay" onClick={() => setShowPlaylistModal(false)}>
-                        <div className="modal playlist-modal" onClick={e => e.stopPropagation()}>
-                            <div className="modal-header">
-                                <h2>Ajouter à une playlist</h2>
-                                <button className="btn-icon" onClick={() => setShowPlaylistModal(false)}>
-                                    <FiX />
-                                </button>
-                            </div>
-
-                            {loadingPlaylists ? (
-                                <div className="modal-loading">
-                                    <div className="spinner"></div>
-                                </div>
-                            ) : playlists.length === 0 ? (
-                                <div className="modal-empty">
-                                    <p>Aucune playlist créée</p>
-                                    <button
-                                        className="btn btn-primary"
-                                        onClick={() => { setShowPlaylistModal(false); navigate('/playlists'); }}
-                                    >
-                                        Créer une playlist
-                                    </button>
-                                </div>
-                            ) : (
-                                <div className="playlist-select-list">
-                                    {playlists.map(playlist => (
-                                        <button
-                                            key={playlist.id}
-                                            className="playlist-select-item"
-                                            onClick={() => addToPlaylist(playlist.id)}
-                                        >
-                                            <span className="playlist-name">{playlist.name}</span>
-                                            <span className="playlist-count">{playlist._count?.videos || 0} vidéos</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                )
-            }
-        </div >
-    );
+            {loadingPlaylists ? (
+              <div className="modal-loading">
+                <div className="spinner"></div>
+              </div>
+            ) : playlists.length === 0 ? (
+              <div className="modal-empty">
+                <p>Aucune playlist créée</p>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setShowPlaylistModal(false);
+                    navigate("/playlists");
+                  }}
+                >
+                  Créer une playlist
+                </button>
+              </div>
+            ) : (
+              <div className="playlist-select-list">
+                {playlists.map((playlist) => (
+                  <button
+                    key={playlist.id}
+                    className="playlist-select-item"
+                    onClick={() => addToPlaylist(playlist.id)}
+                  >
+                    <span className="playlist-name">{playlist.name}</span>
+                    <span className="playlist-count">
+                      {playlist._count?.videos || 0} vidéos
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
