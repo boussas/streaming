@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { livestreamAPI, coursesAPI } from '../services/api';
+import { livestreamAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { FiMonitor, FiMic, FiMicOff, FiCamera, FiCameraOff, FiUsers, FiStopCircle, FiCircle, FiCopy, FiCheck, FiLink } from 'react-icons/fi';
 import './LiveStream.css';
@@ -12,7 +12,6 @@ export default function TeacherLiveStream() {
     const { user } = useAuth();
 
     const [stream, setStream] = useState(null);
-    const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isLive, setIsLive] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
@@ -25,7 +24,6 @@ export default function TeacherLiveStream() {
     // Form state for creating a new stream
     const [formTitle, setFormTitle] = useState('');
     const [formDescription, setFormDescription] = useState('');
-    const [formCourseId, setFormCourseId] = useState('');
 
     const socketRef = useRef(null);
     const mediaRecorderRef = useRef(null);
@@ -43,8 +41,9 @@ export default function TeacherLiveStream() {
     useEffect(() => {
         if (id) {
             loadStream();
+        } else {
+            setLoading(false);
         }
-        loadCourses();
     }, [id]);
 
     const loadStream = async () => {
@@ -60,16 +59,6 @@ export default function TeacherLiveStream() {
         }
     };
 
-    const loadCourses = async () => {
-        try {
-            const res = await coursesAPI.getMyCourses();
-            setCourses(res.data.courses || []);
-        } catch (err) {
-            console.error('Error loading courses:', err);
-        }
-        if (!id) setLoading(false);
-    };
-
     // Create a new stream
     const handleCreate = async (e) => {
         e.preventDefault();
@@ -78,8 +67,7 @@ export default function TeacherLiveStream() {
         try {
             const res = await livestreamAPI.create({
                 title: formTitle,
-                description: formDescription,
-                courseId: formCourseId || undefined
+                description: formDescription
             });
             setStream(res.data.stream);
             setIsCreating(false);
@@ -381,20 +369,6 @@ export default function TeacherLiveStream() {
                                 placeholder="Description du live..."
                                 rows={3}
                             />
-                        </div>
-
-                        <div className="input-group">
-                            <label>Associer à un cours (optionnel)</label>
-                            <select
-                                className="input"
-                                value={formCourseId}
-                                onChange={e => setFormCourseId(e.target.value)}
-                            >
-                                <option value="">-- Aucun cours --</option>
-                                {courses.map(c => (
-                                    <option key={c.id} value={c.id}>{c.title}</option>
-                                ))}
-                            </select>
                         </div>
 
                         {error && <p className="livestream-error">{error}</p>}

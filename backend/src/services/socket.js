@@ -9,7 +9,7 @@ function setupSocket(server) {
 
     const io = new Server(server, {
         cors: {
-            origin: ['http://localhost:5173', 'http://localhost:3000', 'http://192.168.1.13:5173', 'http://192.168.1.13:3000'],
+            origin: ['http://localhost:5173', 'http://localhost:3000', 'http://192.168.1.13:5173', 'http://192.168.1.13:3000', 'http://localhost:8080', 'http://192.168.1.13:8080'],
             methods: ['GET', 'POST'],
             credentials: true
         },
