@@ -37,12 +37,13 @@ class StreamingService {
         '-c:v libx264',
         '-c:a aac',
         '-f hls',
-        '-hls_time 2',
-        '-hls_list_size 3',
+        '-hls_time 1',
+        '-hls_list_size 5',
         '-hls_flags delete_segments',
         '-b:v 2500k',
-        '-preset veryfast', // Crucial for low-latency live streaming
-        '-tune zerolatency'
+        '-preset ultrafast', // Fastest encoding for minimal latency
+        '-tune zerolatency',
+        '-g 30' // Force keyframe every 1 second (matching 30fps)
       ])
       .output(m3u8Path)
       .on('start', (commandLine) => {

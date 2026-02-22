@@ -25,7 +25,10 @@ export default function HlsPlayer({ src, onProgress, onEnded }) {
         if (Hls.isSupported()) {
             const hls = new Hls({
                 enableWorker: true,
-                lowLatencyMode: true
+                lowLatencyMode: true,
+                liveSyncDurationCount: 2, // Start 2 segments back from live edge
+                liveMaxLatencyDurationCount: 3, // Max allowed lag before jumping
+                maxLiveSyncPlaybackRate: 1.5 // Speed up slightly to catch up
             });
 
             hls.loadSource(src);
