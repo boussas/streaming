@@ -34,10 +34,30 @@ app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 
 const PORT = 3005; // Internal port for Media Service
 
+// Startup Cleanup: Mark any orphaned LIVE streams as ENDED
+const cleanupOrphanedStreams = async () => {
+    try {
+        const prisma = require('./config/database');
+        const result = await prisma.liveStream.updateMany({
+            where: { status: 'LIVE' },
+            data: { status: 'ENDED', endedAt: new Date() }
+        });
+        if (result.count > 0) {
+            console.log(`[Startup] Cleaned up ${result.count} orphaned LIVE streams.`);
+        }
+    } catch (err) {
+        console.error('[Startup] Failed to cleanup orphaned streams:', err);
+    }
+};
+
 if (require.main === module) {
     server.listen(PORT, '0.0.0.0', () => {
         console.log(`Media Service running on port ${PORT}`);
+        cleanupOrphanedStreams();
     });
+} else {
+    // Also run if required as a module (e.g. by some test runners or alternate loaders)
+    cleanupOrphanedStreams();
 }
 
 module.exports = server;

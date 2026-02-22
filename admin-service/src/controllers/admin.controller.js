@@ -54,12 +54,53 @@ class AdminController {
     // ==========================================
     async getCourses(req, res, next) {
         try {
-            const { data } = await axios.get('http://catalog-service:3002/api/courses', {
+            const authConfig = { headers: { Authorization: req.headers.authorization } };
+
+            // 1. Fetch courses from catalog-service
+            const { data: coursesData } = await axios.get('http://catalog-service:3002/api/courses', {
                 params: req.query,
                 headers: { Authorization: req.headers.authorization }
             });
-            res.json(data);
+
+            const courses = coursesData.courses || [];
+            if (courses.length === 0) {
+                return res.json(coursesData);
+            }
+
+            const courseIds = courses.map(c => c.id);
+
+            // 2. Fetch stats from other services in parallel
+            const [enrollmentsRes, ratingsRes] = await Promise.allSettled([
+                axios.post('http://learning-service:3003/api/enrollments/stats', { courseIds }, authConfig),
+                axios.post('http://social-service:3004/api/ratings/stats', { courseIds }, authConfig)
+            ]);
+
+            const enrollmentsMap = {};
+            if (enrollmentsRes.status === 'fulfilled' && enrollmentsRes.value.data.stats) {
+                enrollmentsRes.value.data.stats.forEach(s => { enrollmentsMap[s.courseId] = s.enrollmentCount; });
+            }
+
+            const ratingsMap = {};
+            if (ratingsRes.status === 'fulfilled' && ratingsRes.value.data.stats) {
+                ratingsRes.value.data.stats.forEach(s => { ratingsMap[s.courseId] = s.averageRating; });
+            }
+
+            // 3. Merge data
+            const enrichedCourses = courses.map(c => ({
+                ...c,
+                _count: {
+                    ...c._count,
+                    enrollments: enrollmentsMap[c.id] || 0
+                },
+                averageRating: ratingsMap[c.id] || 0
+            }));
+
+            res.json({
+                ...coursesData,
+                courses: enrichedCourses
+            });
         } catch (error) {
+            console.error('getCourses composition error:', error.message);
             res.status(error.response?.status || 500).json(error.response?.data || { error: 'Failed to fetch courses' });
         }
     }
