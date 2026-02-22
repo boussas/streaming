@@ -3,7 +3,7 @@ const jwt = require("jsonwebtoken");
 const prisma = require("./config/database");
 
 let io;
-const activeStreams = new Map();
+const activeStreams = new Map(); // socket.id -> { streamKey, teacherId }
 
 module.exports = {
   init: (server) => {
@@ -44,9 +44,11 @@ module.exports = {
           const streamingService = require('./services/streaming.service');
           streamingService.startStream(streamKey);
 
+          activeStreams.set(socket.id, { streamKey, teacherId: socket.user.id });
+
           await prisma.liveStream.updateMany({
             where: { streamKey: streamKey, teacherId: socket.user.id },
-            data: { status: 'LIVE', startedAt: new Date() }
+            data: { status: 'LIVE', startedAt: new Date(), endedAt: null }
           });
           io.to(streamKey).emit("stream:started", { streamKey });
         } catch (err) {
@@ -67,6 +69,8 @@ module.exports = {
           const streamingService = require('./services/streaming.service');
           streamingService.stopStream(streamKey);
 
+          activeStreams.delete(socket.id);
+
           await prisma.liveStream.updateMany({
             where: { streamKey: streamKey, teacherId: socket.user.id },
             data: { status: 'ENDED', endedAt: new Date() }
@@ -79,8 +83,26 @@ module.exports = {
 
       // Handle abrupt disconnects (socket closed without stream:stop)
       socket.on("disconnect", async () => {
-        // Attempt to close any streams associated with this user
-        // Note: For a robust implementation, keep track of streamKeys per socket
+        const session = activeStreams.get(socket.id);
+        if (session) {
+          console.log(`Teacher ${socket.user.id} disconnected abruptly. Ending stream ${session.streamKey}`);
+          const { streamKey, teacherId } = session;
+          activeStreams.delete(socket.id);
+
+          try {
+            const streamingService = require('./services/streaming.service');
+            streamingService.stopStream(streamKey);
+
+            await prisma.liveStream.updateMany({
+              where: { streamKey: streamKey, teacherId: teacherId },
+              data: { status: 'ENDED', endedAt: new Date() }
+            });
+            io.to(streamKey).emit("stream:ended", { streamKey });
+          } catch (err) {
+            console.error("Error in abrupt disconnect cleanup:", err);
+          }
+        }
+        console.log(`User disconnected from Media Service: ${socket.user.id}`);
       });
     });
 
