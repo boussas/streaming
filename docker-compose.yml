@@ -1,0 +1,172 @@
+version: '3.8'
+
+services:
+  # -------------------------------------
+  # Infrastructure
+  # -------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: streaming-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      # We will create logical databases later. Defaulting to 'streaming'
+      POSTGRES_DB: streaming
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: streaming-zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - streaming-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: streaming-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - streaming-network
+
+  # -------------------------------------
+  # Microservices (direct access)
+  # -------------------------------------
+  iam-service:
+    build:
+      context: ./iam-service
+      dockerfile: Dockerfile
+    container_name: streaming-iam-service
+    ports:
+      - "3001:3001"
+    environment:
+      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=iam
+      - JWT_SECRET=supersecret123
+      - PORT=3001
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+      - kafka
+    networks:
+      - streaming-network
+
+  catalog-service:
+    build:
+      context: ./catalog-service
+      dockerfile: Dockerfile
+    container_name: streaming-catalog-service
+    ports:
+      - "3002:3002"
+    environment:
+      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=catalog
+      - JWT_SECRET=supersecret123
+      - PORT=3002
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+      - kafka
+    volumes:
+      - ./uploads:/app/uploads
+    networks:
+      - streaming-network
+
+  learning-service:
+    build:
+      context: ./learning-service
+      dockerfile: Dockerfile
+    container_name: streaming-learning-service
+    ports:
+      - "3003:3003"
+    environment:
+      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=learning
+      - JWT_SECRET=supersecret123
+      - PORT=3003
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+      - kafka
+    networks:
+      - streaming-network
+
+  social-service:
+    build:
+      context: ./social-service
+      dockerfile: Dockerfile
+    container_name: streaming-social-service
+    ports:
+      - "3004:3004"
+    environment:
+      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=social
+      - JWT_SECRET=supersecret123
+      - PORT=3004
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+      - kafka
+    networks:
+      - streaming-network
+
+  media-service:
+    build:
+      context: ./media-service
+      dockerfile: Dockerfile
+    container_name: streaming-media-service
+    ports:
+      - "3005:3005"
+    environment:
+      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=media
+      - JWT_SECRET=supersecret123
+      - PORT=3005
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+      - kafka
+    volumes:
+      - ./uploads:/app/uploads
+    networks:
+      - streaming-network
+
+  admin-service:
+    build:
+      context: ./admin-service
+      dockerfile: Dockerfile
+    container_name: streaming-admin-service
+    ports:
+      - "3006:3006"
+    environment:
+      - JWT_SECRET=supersecret123
+      - PORT=3006
+    depends_on:
+      - iam-service
+      - catalog-service
+      - learning-service
+      - social-service
+      - media-service
+    networks:
+      - streaming-network
+
+volumes:
+  postgres_data:
+
+
+networks:
+  streaming-network:
+    driver: bridge

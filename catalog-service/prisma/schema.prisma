@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  courses Course[]
+
+  @@index([slug])
+}
+
+model Tag {
+  id   String @id @default(uuid())
+  name String @unique
+
+  courses CourseTag[]
+}
+
+model Course {
+  id          String       @id @default(uuid())
+  title       String
+  description String
+  thumbnail   String?
+  status      CourseStatus @default(DRAFT)
+  duration    Int          @default(0) // Total duration in seconds
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // We only store the teacher ID as a reference to the IAM service User.
+  teacherId  String
+
+  categoryId String?
+  category   Category?   @relation(fields: [categoryId], references: [id])
+  
+  videos         Video[]
+  documents      Document[]
+  tags           CourseTag[]
+
+  @@index([teacherId])
+  @@index([categoryId])
+  @@index([status])
+}
+
+model CourseTag {
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tagId    String
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, tagId])
+}
+
+model Video {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  filename    String
+  hlsPath     String?
+  duration    Int      @default(0) // Duration in seconds
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  courseId     String
+  course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@index([order])
+}
+
+// Course Documents (PDF, slides, etc.)
+model Document {
+  id        String   @id @default(uuid())
+  title     String
+  filename  String
+  filePath  String
+  fileSize  Int
+  mimeType  String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+}

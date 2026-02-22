@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { playlistsAPI } from '../services/api';
+import { playlistsAPI, videosAPI } from '../services/api';
 import HlsPlayer from '../components/HlsPlayer';
-import { FiArrowLeft, FiPlay, FiClock, FiUser } from 'react-icons/fi';
+import { FiArrowLeft, FiPlay, FiClock, FiUser, FiImage } from 'react-icons/fi';
 import './PlaylistPlayer.css';
 
 export default function PlaylistPlayer() {
@@ -21,15 +21,31 @@ export default function PlaylistPlayer() {
             const res = await playlistsAPI.getById(id);
             setPlaylist(res.data.playlist);
 
-            // Extract videos from playlist items
-            const videos = res.data.playlist.videos?.map(item => ({
-                ...item.video,
-                courseId: item.video.course.id,
-                courseTitle: item.video.course.title,
-                teacherName: `${item.video.course.teacher.firstName} ${item.video.course.teacher.lastName}`
-            })) || [];
+            const playlistVideos = res.data.playlist.videos || [];
 
-            setAllVideos(videos);
+            // Fetch video details for each item
+            const populatedVideos = await Promise.all(
+                playlistVideos.map(async (item) => {
+                    try {
+                        const videoRes = await videosAPI.getById(item.videoId);
+                        const v = videoRes.data.video;
+                        return {
+                            ...item,
+                            ...v,
+                            courseId: v?.course?.id,
+                            courseTitle: v?.course?.title,
+                            teacherName: v?.course?.teacher?.firstName
+                                ? `${v.course.teacher.firstName} ${v.course.teacher.lastName}`
+                                : v?.course?.teacherId || 'Unknown'
+                        };
+                    } catch (err) {
+                        console.error(`Failed to load video ${item.videoId}`, err);
+                        return null;
+                    }
+                })
+            );
+
+            setAllVideos(populatedVideos.filter(v => v !== null && v.id));
         } catch (error) {
             console.error('Error loading playlist:', error);
         } finally {
@@ -77,7 +93,7 @@ export default function PlaylistPlayer() {
                         <div className="video-wrapper">
                             <HlsPlayer
                                 key={currentVideo.id}
-                                src={currentVideo.hlsPath}
+                                src={currentVideo.hlsPath.startsWith('http') ? currentVideo.hlsPath : `http://${window.location.hostname}:3002${currentVideo.hlsPath}`}
                                 onEnded={playNext}
                             />
                         </div>
@@ -152,6 +168,17 @@ export default function PlaylistPlayer() {
                                 onClick={() => selectVideo(index)}
                             >
                                 <span className="video-index">{index + 1}</span>
+
+                                <div className="video-item-thumbnail">
+                                    {video.course?.thumbnail ? (
+                                        <img src={video.course.thumbnail.startsWith('http') ? video.course.thumbnail : `http://${window.location.hostname}:3002${video.course.thumbnail}`} alt={video.courseTitle} />
+                                    ) : (
+                                        <div className="thumbnail-placeholder-small">
+                                            <span>{video.courseTitle ? video.courseTitle[0] : ''}</span>
+                                        </div>
+                                    )}
+                                </div>
+
                                 <div className="video-details">
                                     <span className="video-title">{video.title}</span>
                                     <span className="video-course-name">{video.courseTitle}</span>

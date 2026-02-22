@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { coursesAPI, categoriesAPI, livestreamAPI } from '../services/api';
+import { coursesAPI, categoriesAPI, livestreamAPI, statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import CourseCard from '../components/CourseCard';
 import { FiSearch, FiFilter, FiChevronLeft, FiChevronRight, FiCircle, FiUsers } from 'react-icons/fi';
@@ -38,7 +38,29 @@ export default function Home() {
                 categoriesAPI.getAll(),
                 livestreamAPI.getAll({ status: 'LIVE' }).catch(() => ({ data: { streams: [] } }))
             ]);
-            setCourses(coursesRes.data.courses);
+
+            let fetchedCourses = coursesRes.data.courses;
+
+            // Enrich courses with stats
+            if (fetchedCourses.length > 0) {
+                try {
+                    const statsRes = await statsAPI.getBatchStats(fetchedCourses.map(c => c.id));
+                    const statsMap = statsRes.data.stats;
+                    fetchedCourses = fetchedCourses.map(c => {
+                        const s = statsMap.find(sm => sm.courseId === c.id);
+                        return {
+                            ...c,
+                            averageRating: s?.averageRating || 0,
+                            enrollmentCount: s?.enrollmentCount || 0,
+                            totalRatings: s?.totalRatings || 0
+                        };
+                    });
+                } catch (err) {
+                    console.error('Error fetching batch stats:', err);
+                }
+            }
+
+            setCourses(fetchedCourses);
             setCategories(categoriesRes.data.categories);
             setLiveStreams(liveRes.data.streams || []);
         } catch (error) {
@@ -51,7 +73,25 @@ export default function Home() {
     const loadRecommendations = async () => {
         try {
             const response = await coursesAPI.getRecommendations();
-            setRecommendations(response.data.courses);
+            let recs = response.data.courses;
+
+            if (recs.length > 0) {
+                try {
+                    const statsRes = await statsAPI.getBatchStats(recs.map(c => c.id));
+                    const statsMap = statsRes.data.stats;
+                    recs = recs.map(c => {
+                        const s = statsMap.find(sm => sm.courseId === c.id);
+                        return {
+                            ...c,
+                            averageRating: s?.averageRating || 0,
+                            enrollmentCount: s?.enrollmentCount || 0,
+                            totalRatings: s?.totalRatings || 0
+                        };
+                    });
+                } catch (err) { }
+            }
+
+            setRecommendations(recs);
         } catch (error) {
             console.error('Error loading recommendations:', error);
         }
@@ -64,7 +104,25 @@ export default function Home() {
             if (selectedCategory) params.category = selectedCategory;
 
             const response = await coursesAPI.getAll(params);
-            setCourses(response.data.courses);
+            let fetched = response.data.courses;
+
+            if (fetched.length > 0) {
+                try {
+                    const statsRes = await statsAPI.getBatchStats(fetched.map(c => c.id));
+                    const statsMap = statsRes.data.stats;
+                    fetched = fetched.map(c => {
+                        const s = statsMap.find(sm => sm.courseId === c.id);
+                        return {
+                            ...c,
+                            averageRating: s?.averageRating || 0,
+                            enrollmentCount: s?.enrollmentCount || 0,
+                            totalRatings: s?.totalRatings || 0
+                        };
+                    });
+                } catch (err) { }
+            }
+
+            setCourses(fetched);
         } catch (error) {
             console.error('Error loading courses:', error);
         }
@@ -123,10 +181,10 @@ export default function Home() {
                                 </div>
                                 <div className="live-stream-card-footer">
                                     <span className="live-stream-teacher">
-                                        {s.teacher?.firstName} {s.teacher?.lastName}
+                                        {s.teacher ? `${s.teacher.firstName} ${s.teacher.lastName}` : 'Professeur'}
                                     </span>
                                     <span className="live-stream-viewers">
-                                        <FiUsers /> {s.viewerCount}
+                                        <FiUsers /> {s.viewerCount || 0}
                                     </span>
                                 </div>
                             </Link>

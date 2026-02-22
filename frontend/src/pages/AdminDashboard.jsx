@@ -962,7 +962,7 @@ export default function AdminDashboard() {
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {activityData.topViewers.map((viewer, i) => (
+                                            {(activityData.topViewers || []).map((viewer, i) => (
                                                 <tr key={viewer.userId}>
                                                     <td>
                                                         <div className="viewer-info">
@@ -986,7 +986,7 @@ export default function AdminDashboard() {
                                                     <td>{viewer.videosWatched}</td>
                                                 </tr>
                                             ))}
-                                            {activityData.topViewers.length === 0 && (
+                                            {(!activityData.topViewers || activityData.topViewers.length === 0) && (
                                                 <tr><td colSpan={4} className="empty-message">Aucune activité</td></tr>
                                             )}
                                         </tbody>
@@ -1007,7 +1007,7 @@ export default function AdminDashboard() {
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {activityData.courseWatchTimes.map(course => (
+                                            {(activityData.courseWatchTimes || []).map(course => (
                                                 <tr key={course.courseId}>
                                                     <td><strong>{course.title}</strong></td>
                                                     <td>
@@ -1018,7 +1018,7 @@ export default function AdminDashboard() {
                                                     <td>{course.viewCount}</td>
                                                 </tr>
                                             ))}
-                                            {activityData.courseWatchTimes.length === 0 && (
+                                            {(!activityData.courseWatchTimes || activityData.courseWatchTimes.length === 0) && (
                                                 <tr><td colSpan={3} className="empty-message">Aucune activité</td></tr>
                                             )}
                                         </tbody>
@@ -1038,6 +1038,7 @@ export default function AdminDashboard() {
                                                 {act.type === 'video_uploaded' && <FiUpload />}
                                                 {act.type === 'playlist_created' && <FiList />}
                                                 {act.type === 'comment' && <FiMessageSquare />}
+                                                {act.type === 'rating' && <FiStar />}
                                             </div>
                                             <div className="activity-feed-content">
                                                 {act.type === 'watch' && (
@@ -1073,6 +1074,14 @@ export default function AdminDashboard() {
                                                         <span className="activity-highlight">{act.context}</span>
                                                         <br />
                                                         <span className="comment-preview">"{act.detail}"</span>
+                                                    </p>
+                                                )}
+                                                {act.type === 'rating' && (
+                                                    <p>
+                                                        <strong>{act.user}</strong> a noté{' '}
+                                                        <span className="activity-highlight">{act.context}</span>
+                                                        <br />
+                                                        <span className="comment-preview">{act.detail}</span>
                                                     </p>
                                                 )}
                                                 <div className="activity-feed-meta">

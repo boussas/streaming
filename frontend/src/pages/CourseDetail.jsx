@@ -10,6 +10,7 @@ import {
   playlistsAPI,
   documentsAPI,
   quizzesAPI,
+  statsAPI,
 } from "../services/api";
 import HlsPlayer from "../components/HlsPlayer";
 import {
@@ -64,37 +65,75 @@ export default function CourseDetail() {
     loadCourse();
   }, [id]);
 
+  useEffect(() => {
+    if (currentVideo) {
+      loadComments();
+    }
+  }, [currentVideo?.id]);
+
+  const loadComments = async () => {
+    if (!currentVideo) return;
+    try {
+      const res = await commentsAPI.getByVideo(currentVideo.id);
+      setComments(res.data.comments || []);
+    } catch (e) {
+      console.error("Error loading comments:", e);
+    }
+  };
+
   const loadCourse = async () => {
     try {
-      const [courseRes, commentsRes] = await Promise.all([
-        coursesAPI.getById(id),
-        commentsAPI.getByCourse(id),
-      ]);
+      const courseRes = await coursesAPI.getById(id);
 
       setCourse(courseRes.data.course);
-      setComments(commentsRes.data.comments);
 
       if (courseRes.data.course.videos?.length > 0) {
         setCurrentVideo(courseRes.data.course.videos[0]);
       }
 
-      // Load documents and quizzes
+      // Load documents, quizzes, and stats
       try {
-        const [docsRes, quizzesRes] = await Promise.all([
+        const [docsResult, quizzesResult, statsResult] = await Promise.allSettled([
           documentsAPI.getByCourse(id),
           quizzesAPI.getByCourse(id),
+          statsAPI.getCourseStats(id),
         ]);
-        setDocuments(docsRes.data.documents || []);
-        setQuizzes(quizzesRes.data.quizzes || []);
-      } catch (e) {}
+
+        if (docsResult.status === 'fulfilled') {
+          setDocuments(docsResult.value.data.documents || []);
+        }
+
+        if (quizzesResult.status === 'fulfilled') {
+          setQuizzes(quizzesResult.value.data.quizzes || []);
+        }
+
+        if (statsResult.status === 'fulfilled') {
+          const courseStats = statsResult.value.data.stats;
+          setCourse((prev) => ({
+            ...prev,
+            enrollmentCount: courseStats?.totalEnrollments || 0,
+            averageRating: courseStats?.averageRating || 0,
+          }));
+        }
+      } catch (e) {
+        console.error("Error loading course details/stats:", e);
+      }
 
       if (isAuthenticated) {
         try {
-          const ratingRes = await ratingsAPI.getMyRating(id);
+          const [ratingRes, enrollRes] = await Promise.all([
+            ratingsAPI.getMyRating(id),
+            coursesAPI.checkEnrollment(id)
+          ]);
+
           if (ratingRes.data.rating) {
             setUserRating(ratingRes.data.rating);
           }
-        } catch (e) {}
+
+          setCourse(prev => ({ ...prev, isEnrolled: enrollRes.data.isEnrolled }));
+        } catch (e) {
+          console.error("Error loading user-specific course data:", e);
+        }
       }
     } catch (error) {
       console.error("Error loading course:", error);
@@ -111,7 +150,7 @@ export default function CourseDetail() {
     }
 
     const token = localStorage.getItem("token");
-    const socket = io(`http://${window.location.hostname}:3000`, {
+    const socket = io(`http://${window.location.hostname}:3005`, {
       auth: { token },
     });
 
@@ -157,6 +196,16 @@ export default function CourseDetail() {
     try {
       await coursesAPI.enroll(id);
       setCourse({ ...course, isEnrolled: true });
+
+      // Refresh stats to show new enrollment count
+      try {
+        const statsRes = await statsAPI.getCourseStats(id);
+        const courseStats = statsRes.data.stats;
+        setCourse(prev => ({
+          ...prev,
+          enrollmentCount: courseStats?.totalEnrollments || 0
+        }));
+      } catch (e) { }
     } catch (error) {
       console.error("Enroll error:", error);
     }
@@ -169,6 +218,16 @@ export default function CourseDetail() {
     try {
       await coursesAPI.unenroll(id);
       setCourse({ ...course, isEnrolled: false });
+
+      // Refresh stats to show updated enrollment count
+      try {
+        const statsRes = await statsAPI.getCourseStats(id);
+        const courseStats = statsRes.data.stats;
+        setCourse(prev => ({
+          ...prev,
+          enrollmentCount: courseStats?.totalEnrollments || 0
+        }));
+      } catch (e) { }
     } catch (error) {
       console.error("Unenroll error:", error);
     }
@@ -186,7 +245,7 @@ export default function CourseDetail() {
           currentSec,
           data.percent >= 90,
         );
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -206,10 +265,10 @@ export default function CourseDetail() {
 
   const handleComment = async (e) => {
     e.preventDefault();
-    if (!newComment.trim()) return;
+    if (!newComment.trim() || !currentVideo) return;
 
     try {
-      const res = await commentsAPI.create(id, newComment);
+      const res = await commentsAPI.create(currentVideo.id, newComment);
       setComments([res.data.comment, ...comments]);
       setNewComment("");
     } catch (error) {
@@ -286,7 +345,7 @@ export default function CourseDetail() {
           {currentVideo?.hlsPath ? (
             <HlsPlayer
               key={currentVideo.id}
-              src={currentVideo.hlsPath}
+              src={currentVideo.hlsPath.startsWith('http') ? currentVideo.hlsPath : `http://${window.location.hostname}:3002${currentVideo.hlsPath}`}
               onProgress={handleVideoProgress}
             />
           ) : (
@@ -306,7 +365,7 @@ export default function CourseDetail() {
               <FiUser /> {course.teacher?.firstName} {course.teacher?.lastName}
             </span>
             <span>
-              <FiUsers /> {course._count?.enrollments} étudiants
+              <FiUsers /> {course.enrollmentCount || 0} étudiants
             </span>
             <span>
               <FiStar /> {course.averageRating || "N/A"}
@@ -456,7 +515,7 @@ export default function CourseDetail() {
                 {documents.map((doc) => (
                   <a
                     key={doc.id}
-                    href={`/uploads/documents/${doc.filename}`}
+                    href={`http://${window.location.hostname}:3002/uploads/documents/${doc.filename}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="document-item"

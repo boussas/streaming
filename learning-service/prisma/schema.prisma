@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Enrollment {
+  id         String   @id @default(uuid())
+  enrolledAt DateTime @default(now())
+  progress   Float    @default(0) // 0-100 percentage
+
+  userId   String
+  courseId String
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+}
+
+model WatchHistory {
+  id          String   @id @default(uuid())
+  progress    Int      @default(0) // Progress in seconds
+  completed   Boolean  @default(false)
+  lastWatched DateTime @default(now())
+
+  userId  String
+  videoId String
+
+  @@unique([userId, videoId])
+  @@index([userId])
+  @@index([videoId])
+}
+
+// Quiz System
+model Quiz {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  courseId String
+
+  questions   Question[]
+  submissions QuizSubmission[]
+
+  @@index([courseId])
+}
+
+model Question {
+  id      String @id @default(uuid())
+  content String
+  order   Int    @default(0)
+
+  quizId String
+  quiz   Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  answers Answer[]
+
+  @@index([quizId])
+}
+
+model Answer {
+  id        String  @id @default(uuid())
+  content   String
+  isCorrect Boolean @default(false)
+
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+}
+
+model QuizSubmission {
+  id          String   @id @default(uuid())
+  score       Float
+  answers     Json     // Store user's answers
+  submittedAt DateTime @default(now())
+
+  userId String
+  quizId String
+  quiz   Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, quizId])
+  @@index([userId])
+  @@index([quizId])
+}

@@ -55,7 +55,7 @@ export default function Navbar() {
                         <span>Catégories</span>
                     </Link>
 
-                    {user && user._count?.enrollments > 0 && (
+                    {user && user.role === 'STUDENT' && (
                         <Link to="/my-learning" className="nav-link">
                             <FiBook />
                             <span>Mon Apprentissage</span>
@@ -133,7 +133,7 @@ export default function Navbar() {
                     <Link to="/categories" className="mobile-link">
                         <FiFolder /> Catégories
                     </Link>
-                    {user && user._count?.enrollments > 0 && (
+                    {user && user.role === 'STUDENT' && (
                         <Link to="/my-learning" className="mobile-link">
                             <FiBook /> Mon Apprentissage
                         </Link>

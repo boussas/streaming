@@ -79,7 +79,7 @@ export default function TeacherLiveStream() {
     // Connect Socket.IO
     const connectSocket = useCallback(() => {
         const token = localStorage.getItem('token');
-        const socket = io(`http://${window.location.hostname}:3000`, {
+        const socket = io(`http://${window.location.hostname}:3005`, {
             auth: { token }
         });
 

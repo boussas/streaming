@@ -1,0 +1,27 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Keeping it simple since LiveStream doesn't have cross-domain DB keys except teacherId and courseId
+model LiveStream {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  status      String   @default("SCHEDULED") // SCHEDULED, LIVE, ENDED
+  scheduledFor DateTime?
+  startedAt   DateTime?
+  endedAt     DateTime?
+  streamKey   String?  @unique
+  hlsUrl      String?
+
+  teacherId   String
+  courseId    String?
+
+  @@index([teacherId])
+  @@index([status])
+}
