@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const createAPI = (port) => {
     const instance = axios.create({
-        baseURL: `http://localhost:${port}/api`,
+        baseURL: `http://${window.location.hostname}:${port}/api`,
         headers: {
             'Content-Type': 'application/json'
         }
@@ -29,7 +29,7 @@ const createAPI = (port) => {
                     const refreshToken = localStorage.getItem('refreshToken');
                     if (refreshToken) {
                         // Use IAM service direct port for token refresh
-                        const response = await axios.post('http://localhost:3001/api/auth/refresh', { refreshToken });
+                        const response = await axios.post(`http://${window.location.hostname}:3001/api/auth/refresh`, { refreshToken });
                         const { token, refreshToken: newRefreshToken } = response.data;
                         localStorage.setItem('token', token);
                         localStorage.setItem('refreshToken', newRefreshToken);
