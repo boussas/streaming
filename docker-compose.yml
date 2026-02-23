@@ -2,20 +2,65 @@ version: '3.8'
 
 services:
   # -------------------------------------
-  # Infrastructure
+  # Infrastructure (Databases)
   # -------------------------------------
-  postgres:
+  iam-db:
     image: postgres:15-alpine
-    container_name: streaming-postgres
-    ports:
-      - "5432:5432"
+    container_name: streaming-iam-db
     environment:
       POSTGRES_USER: root
       POSTGRES_PASSWORD: password
-      # We will create logical databases later. Defaulting to 'streaming'
-      POSTGRES_DB: streaming
+      POSTGRES_DB: iam_db
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - iam_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  catalog-db:
+    image: postgres:15-alpine
+    container_name: streaming-catalog-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: catalog_db
+    volumes:
+      - catalog_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  learning-db:
+    image: postgres:15-alpine
+    container_name: streaming-learning-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: learning_db
+    volumes:
+      - learning_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  social-db:
+    image: postgres:15-alpine
+    container_name: streaming-social-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: social_db
+    volumes:
+      - social_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  media-db:
+    image: postgres:15-alpine
+    container_name: streaming-media-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: media_db
+    volumes:
+      - media_data:/var/lib/postgresql/data
     networks:
       - streaming-network
 
@@ -58,12 +103,12 @@ services:
     ports:
       - "3001:3001"
     environment:
-      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=iam
+      - DATABASE_URL=postgresql://root:password@iam-db:5432/iam_db
       - JWT_SECRET=supersecret123
       - PORT=3001
       - KAFKA_BROKERS=kafka:29092
     depends_on:
-      - postgres
+      - iam-db
       - kafka
     networks:
       - streaming-network
@@ -76,12 +121,12 @@ services:
     ports:
       - "3002:3002"
     environment:
-      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=catalog
+      - DATABASE_URL=postgresql://root:password@catalog-db:5432/catalog_db
       - JWT_SECRET=supersecret123
       - PORT=3002
       - KAFKA_BROKERS=kafka:29092
     depends_on:
-      - postgres
+      - catalog-db
       - kafka
     volumes:
       - ./uploads:/app/uploads
@@ -96,12 +141,12 @@ services:
     ports:
       - "3003:3003"
     environment:
-      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=learning
+      - DATABASE_URL=postgresql://root:password@learning-db:5432/learning_db
       - JWT_SECRET=supersecret123
       - PORT=3003
       - KAFKA_BROKERS=kafka:29092
     depends_on:
-      - postgres
+      - learning-db
       - kafka
     networks:
       - streaming-network
@@ -114,12 +159,12 @@ services:
     ports:
       - "3004:3004"
     environment:
-      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=social
+      - DATABASE_URL=postgresql://root:password@social-db:5432/social_db
       - JWT_SECRET=supersecret123
       - PORT=3004
       - KAFKA_BROKERS=kafka:29092
     depends_on:
-      - postgres
+      - social-db
       - kafka
     networks:
       - streaming-network
@@ -132,12 +177,12 @@ services:
     ports:
       - "3005:3005"
     environment:
-      - DATABASE_URL=postgresql://root:password@postgres:5432/streaming?schema=media
+      - DATABASE_URL=postgresql://root:password@media-db:5432/media_db
       - JWT_SECRET=supersecret123
       - PORT=3005
       - KAFKA_BROKERS=kafka:29092
     depends_on:
-      - postgres
+      - media-db
       - kafka
     volumes:
       - ./uploads:/app/uploads
@@ -179,7 +224,11 @@ services:
       - streaming-network
 
 volumes:
-  postgres_data:
+  iam_data:
+  catalog_data:
+  learning_data:
+  social_data:
+  media_data:
 
 
 networks:
