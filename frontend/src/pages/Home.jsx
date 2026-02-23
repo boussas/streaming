@@ -11,7 +11,6 @@ export default function Home() {
     const { user } = useAuth();
     const [courses, setCourses] = useState([]);
     const [categories, setCategories] = useState([]);
-    const [recommendations, setRecommendations] = useState([]);
     const [liveStreams, setLiveStreams] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -21,11 +20,7 @@ export default function Home() {
         loadData();
     }, []);
 
-    useEffect(() => {
-        if (user) {
-            loadRecommendations();
-        }
-    }, [user]);
+
 
     useEffect(() => {
         loadCourses();
@@ -70,32 +65,7 @@ export default function Home() {
         }
     };
 
-    const loadRecommendations = async () => {
-        try {
-            const response = await coursesAPI.getRecommendations();
-            let recs = response.data.courses;
 
-            if (recs.length > 0) {
-                try {
-                    const statsRes = await statsAPI.getBatchStats(recs.map(c => c.id));
-                    const statsMap = statsRes.data.stats;
-                    recs = recs.map(c => {
-                        const s = statsMap.find(sm => sm.courseId === c.id);
-                        return {
-                            ...c,
-                            averageRating: s?.averageRating || 0,
-                            enrollmentCount: s?.enrollmentCount || 0,
-                            totalRatings: s?.totalRatings || 0
-                        };
-                    });
-                } catch (err) { }
-            }
-
-            setRecommendations(recs);
-        } catch (error) {
-            console.error('Error loading recommendations:', error);
-        }
-    };
 
     const loadCourses = async () => {
         try {
@@ -238,17 +208,7 @@ export default function Home() {
                 </div>
             </section>
 
-            {/* Recommendations Section */}
-            {user && recommendations.length > 0 && !search && !selectedCategory && (
-                <section className="container courses-section">
-                    <h2>Recommandé pour vous</h2>
-                    <div className="courses-grid">
-                        {recommendations.map(course => (
-                            <CourseCard key={course.id} course={course} />
-                        ))}
-                    </div>
-                </section>
-            )}
+
 
             {/* Courses Grid */}
             <section className="container courses-section">
