@@ -5,6 +5,35 @@ const prisma = require("./config/database");
 let io;
 const activeStreams = new Map(); // socket.id -> { streamKey, teacherId }
 
+const getUniqueViewerCount = (streamKey) => {
+  if (!io || !streamKey) return 0;
+  const room = io.sockets.adapter.rooms.get(streamKey);
+  if (!room) return 0;
+
+  const uniqueUsers = new Set();
+  let teacherId = null;
+
+  // Find teacherId for this streamKey from activeStreams
+  for (const [socketId, session] of activeStreams.entries()) {
+    if (session.streamKey === streamKey) {
+      teacherId = session.teacherId;
+      break;
+    }
+  }
+
+  for (const socketId of room) {
+    const socket = io.sockets.sockets.get(socketId);
+    if (socket && socket.user) {
+      // Exclude the teacher from the viewer count
+      if (socket.user.id !== teacherId) {
+        uniqueUsers.add(socket.user.id);
+      }
+    }
+  }
+
+  return uniqueUsers.size;
+};
+
 module.exports = {
   init: (server) => {
     io = new Server(server, {
@@ -29,12 +58,28 @@ module.exports = {
       }
     });
 
+    const broadcastViewerCount = (streamKey) => {
+      const count = getUniqueViewerCount(streamKey);
+      io.to(streamKey).emit("stream:viewers", { viewerCount: count });
+    };
+
     io.on("connection", (socket) => {
       console.log(`User connected to Media Service WebSocket: ${socket.user.id}`);
 
-      // Broadcast and WebRTC logic...
-      socket.on("join-stream", (streamId) => {
-        socket.join(streamId);
+      // Handle viewer joining a stream
+      socket.on("stream:join", ({ streamKey }) => {
+        if (!streamKey) return;
+        socket.join(streamKey);
+        console.log(`User ${socket.user.id} joined stream room: ${streamKey}`);
+        broadcastViewerCount(streamKey);
+      });
+
+      // Handle viewer leaving a stream
+      socket.on("stream:leave", ({ streamKey }) => {
+        if (!streamKey) return;
+        socket.leave(streamKey);
+        console.log(`User ${socket.user.id} left stream room: ${streamKey}`);
+        broadcastViewerCount(streamKey);
       });
 
       socket.on("stream:start", async ({ streamKey }) => {
@@ -45,12 +90,14 @@ module.exports = {
           streamingService.startStream(streamKey);
 
           activeStreams.set(socket.id, { streamKey, teacherId: socket.user.id });
+          socket.join(streamKey); // Teacher also joins the room
 
           await prisma.liveStream.updateMany({
             where: { streamKey: streamKey, teacherId: socket.user.id },
             data: { status: 'LIVE', startedAt: new Date(), endedAt: null }
           });
           io.to(streamKey).emit("stream:started", { streamKey });
+          broadcastViewerCount(streamKey);
         } catch (err) {
           console.error("Error starting stream:", err);
         }
@@ -82,6 +129,17 @@ module.exports = {
       });
 
       // Handle abrupt disconnects (socket closed without stream:stop)
+      socket.on("disconnecting", () => {
+        // Broadcast viewer count update before the socket actually leaves the rooms
+        for (const room of socket.rooms) {
+          if (room !== socket.id) {
+            // We assume other rooms are streamKeys
+            // We need to wait a tick or manually subtract 1
+            setTimeout(() => broadcastViewerCount(room), 0);
+          }
+        }
+      });
+
       socket.on("disconnect", async () => {
         const session = activeStreams.get(socket.id);
         if (session) {
@@ -115,8 +173,6 @@ module.exports = {
     return io;
   },
   getViewerCount: (streamId) => {
-    if (!io || !streamId) return 0;
-    const room = io.sockets.adapter.rooms.get(streamId);
-    return room ? room.size : 0;
+    return getUniqueViewerCount(streamId);
   }
 };
