@@ -119,7 +119,7 @@ export default function LiveStreamViewer() {
                     {streamStatus === 'live' && stream?.streamKey && (
                         <div className="viewer-player-container plyr-live">
                             <HlsPlayer
-                                src={`http://${window.location.hostname}:3005/hls/live-${stream.streamKey}/stream.m3u8`}
+                                src={`http://${window.location.hostname}:8080/hls/live-${stream.streamKey}/stream.m3u8`}
                             />
                         </div>
                     )}

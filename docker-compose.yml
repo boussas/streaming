@@ -163,6 +163,21 @@ services:
     networks:
       - streaming-network
 
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: streaming-nginx
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./uploads:/var/www/streaming:ro
+    depends_on:
+      - media-service
+    networks:
+      - streaming-network
+
 volumes:
   postgres_data:
 
