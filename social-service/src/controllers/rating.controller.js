@@ -139,6 +139,18 @@ class RatingController {
             next(error);
         }
     }
+
+    async deleteById(req, res, next) {
+        try {
+            const { id } = req.params;
+            await prisma.rating.delete({
+                where: { id }
+            });
+            res.json({ message: 'Rating deleted successfully' });
+        } catch (error) {
+            next(error);
+        }
+    }
 }
 
 module.exports = new RatingController();

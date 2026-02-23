@@ -786,11 +786,20 @@ export default function AdminDashboard() {
                                                 </span>
                                             </td>
                                             <td>{course._count?.videos || 0}</td>
-                                            <td>{course._count?.enrollments || 0}</td>
+                                            <td>{course.enrollmentCount || 0}</td>
                                             <td>
                                                 <div className="rating-cell">
-                                                    <FiStar className="star-icon" />
-                                                    <span>{course.averageRating || '—'}</span>
+                                                    <div className="stars-mini">
+                                                        {[1, 2, 3, 4, 5].map((star) => (
+                                                            <FiStar
+                                                                key={star}
+                                                                className={star <= Math.round(course.averageRating || 0) ? 'star-filled' : 'star-empty'}
+                                                            />
+                                                        ))}
+                                                    </div>
+                                                    <span className="rating-value">
+                                                        {course.averageRating ? Number(course.averageRating).toFixed(1) : '0.0'}
+                                                    </span>
                                                 </div>
                                             </td>
                                             <td>

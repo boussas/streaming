@@ -6,8 +6,9 @@ class CourseController {
         try {
             const {
                 category,
+                categoryId,
                 search,
-                status = 'PUBLISHED',
+                status,
                 page = 1,
                 limit = 12
             } = req.query;
@@ -17,6 +18,7 @@ class CourseController {
             const where = {
                 ...(status && { status }),
                 ...(category && { category: { slug: category } }),
+                ...(categoryId && { categoryId }),
                 ...(search && {
                     OR: [
                         { title: { contains: search, mode: 'insensitive' } },

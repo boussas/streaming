@@ -92,6 +92,7 @@ class AdminController {
                     ...c._count,
                     enrollments: enrollmentsMap[c.id] || 0
                 },
+                enrollmentCount: enrollmentsMap[c.id] || 0,
                 averageRating: ratingsMap[c.id] || 0
             }));
 

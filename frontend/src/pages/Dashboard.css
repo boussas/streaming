@@ -742,9 +742,13 @@
 }
 
 /* Rating Stars */
-.rating-stars {
+.stars-mini {
     display: flex;
-    gap: 0.15rem;
+    gap: 2px;
+}
+
+.stars-mini svg {
+    font-size: 0.8rem;
 }
 
 .star-filled {
@@ -754,6 +758,13 @@
 
 .star-empty {
     color: var(--text-muted);
+}
+
+.rating-value {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    min-width: 24px;
 }
 
 /* Activity Supervision */

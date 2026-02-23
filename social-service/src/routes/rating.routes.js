@@ -19,7 +19,10 @@ router.get('/course/:courseId/me', authenticate, ratingController.getUserRating)
 // Rate course
 router.post('/course/:courseId', authenticate, ratingController.rate);
 
-// Delete rating
+// Delete rating by ID (admin only)
+router.delete('/:id', authenticate, authorize('ADMIN'), ratingController.deleteById);
+
+// Delete user's own rating
 router.delete('/course/:courseId', authenticate, ratingController.delete);
 
 // Batch stats
