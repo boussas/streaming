@@ -34,8 +34,8 @@ Before you begin, ensure you have the following installed:
 
 ### 1. Clone & Environment
 ```bash
-git clone <repository-url>
-cd streaming--
+git clone git@github.com:boussas/streaming.git
+cd streaming
 ```
 
 ### 2. Launch Infrastructure
