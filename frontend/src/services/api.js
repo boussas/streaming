@@ -1,75 +1,81 @@
 import axios from 'axios';
 
-const api = axios.create({
-    baseURL: '/api',
-    headers: {
-        'Content-Type': 'application/json'
-    }
-});
+// Use single port 8080 for all API calls (through Nginx API Gateway)
+const API_BASE_URL = `http://${window.location.hostname}:8080/api`;
 
-// Request interceptor - add auth token
-api.interceptors.request.use(
-    (config) => {
-        const token = localStorage.getItem('token');
-        if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
+const createAPI = () => {
+    const instance = axios.create({
+        baseURL: API_BASE_URL,
+        headers: {
+            'Content-Type': 'application/json'
         }
-        return config;
-    },
-    (error) => Promise.reject(error)
-);
+    });
 
-// Response interceptor - handle token refresh
-api.interceptors.response.use(
-    (response) => response,
-    async (error) => {
-        const originalRequest = error.config;
-
-        if (error.response?.status === 401 && !originalRequest._retry) {
-            originalRequest._retry = true;
-
-            try {
-                const refreshToken = localStorage.getItem('refreshToken');
-                if (refreshToken) {
-                    const response = await axios.post('/api/auth/refresh', { refreshToken });
-                    const { token, refreshToken: newRefreshToken } = response.data;
-
-                    localStorage.setItem('token', token);
-                    localStorage.setItem('refreshToken', newRefreshToken);
-
-                    originalRequest.headers.Authorization = `Bearer ${token}`;
-                    return api(originalRequest);
-                }
-            } catch (refreshError) {
-                localStorage.removeItem('token');
-                localStorage.removeItem('refreshToken');
-                window.location.href = '/login';
+    instance.interceptors.request.use(
+        (config) => {
+            const token = localStorage.getItem('token');
+            if (token) {
+                config.headers.Authorization = `Bearer ${token}`;
             }
+            return config;
+        },
+        (error) => Promise.reject(error)
+    );
+
+    instance.interceptors.response.use(
+        (response) => response,
+        async (error) => {
+            const originalRequest = error.config;
+            if (error.response?.status === 401 && !originalRequest._retry) {
+                originalRequest._retry = true;
+                try {
+                    const refreshToken = localStorage.getItem('refreshToken');
+                    if (refreshToken) {
+                        // Use Nginx gateway for token refresh
+                        const response = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
+                        const { token, refreshToken: newRefreshToken } = response.data;
+                        localStorage.setItem('token', token);
+                        localStorage.setItem('refreshToken', newRefreshToken);
+                        originalRequest.headers.Authorization = `Bearer ${token}`;
+                        return instance(originalRequest);
+                    }
+                } catch (refreshError) {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('refreshToken');
+                    window.location.href = '/login';
+                }
+            }
+            return Promise.reject(error);
         }
+    );
 
-        return Promise.reject(error);
-    }
-);
+    return instance;
+};
 
-export default api;
+// Use a single API instance that goes through Nginx
+const api = createAPI();
 
-// API helper functions
 export const authAPI = {
     login: (email, password) => api.post('/auth/login', { email, password }),
     register: (data) => api.post('/auth/register', data),
     me: () => api.get('/auth/me')
 };
 
+export const usersAPI = {
+    update: (id, data) => api.patch(`/users/${id}`, data)
+};
+
 export const coursesAPI = {
     getAll: (params) => api.get('/courses', { params }),
-    getRecommendations: () => api.get('/courses/recommendations'),
+    getRecommendations: () => api.get('/courses/recent'),
     getById: (id) => api.get(`/courses/${id}`),
     create: (data) => api.post('/courses', data),
     update: (id, data) => api.patch(`/courses/${id}`, data),
     delete: (id) => api.delete(`/courses/${id}`),
-    enroll: (id) => api.post(`/courses/${id}/enroll`),
-    unenroll: (id) => api.delete(`/courses/${id}/enroll`),
-    getMyEnrollments: () => api.get('/courses/user/enrollments'),
+    enroll: (id) => api.post(`/enrollments/course/${id}`),
+    unenroll: (id) => api.delete(`/enrollments/course/${id}`),
+    checkEnrollment: (id) => api.get(`/enrollments/course/${id}/status`),
+    getMyEnrollments: () => api.get('/enrollments/my'),
     getMyCourses: () => api.get('/courses/user/teaching'),
     uploadThumbnail: (id, formData) => api.patch(`/courses/${id}/thumbnail`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -83,8 +89,8 @@ export const videosAPI = {
     }),
     update: (id, data) => api.patch(`/videos/${id}`, data),
     delete: (id) => api.delete(`/videos/${id}`),
-    updateProgress: (id, progress, completed) => api.post(`/videos/${id}/progress`, { progress, completed }),
-    getProgress: (id) => api.get(`/videos/${id}/progress`)
+    updateProgress: (id, progress, completed) => api.post(`/progress/video/${id}`, { progress, completed }),
+    getProgress: (id) => api.get(`/progress/video/${id}`)
 };
 
 
@@ -99,8 +105,8 @@ export const playlistsAPI = {
 };
 
 export const commentsAPI = {
-    getByCourse: (courseId, params) => api.get(`/comments/course/${courseId}`, { params }),
-    create: (courseId, content) => api.post(`/comments/course/${courseId}`, { content }),
+    getByVideo: (videoId, params) => api.get(`/comments/video/${videoId}`, { params }),
+    create: (videoId, content) => api.post(`/comments/video/${videoId}`, { content }),
     delete: (id) => api.delete(`/comments/${id}`)
 };
 
@@ -113,6 +119,7 @@ export const ratingsAPI = {
 export const statsAPI = {
     getTeacherStats: () => api.get('/stats/teacher'),
     getCourseStats: (courseId) => api.get(`/stats/course/${courseId}`),
+    getBatchStats: (courseIds) => api.post('/stats/batch', { courseIds }),
     getGlobalStats: () => api.get('/stats/global'),
     getWatchStats: () => api.get('/stats/watch')
 };
@@ -172,3 +179,13 @@ export const classesAPI = {
     removeStudent: (classId, studentId) => api.delete(`/classes/${classId}/students/${studentId}`),
     getUnassignedStudents: () => api.get('/classes/unassigned-students')
 };
+
+export const livestreamAPI = {
+    create: (data) => api.post('/livestreams', data),
+    getAll: (params) => api.get('/livestreams', { params }),
+    getMy: () => api.get('/livestreams/my'),
+    getById: (id) => api.get(`/livestreams/${id}`),
+    update: (id, data) => api.patch(`/livestreams/${id}`, data),
+    delete: (id) => api.delete(`/livestreams/${id}`)
+};
+

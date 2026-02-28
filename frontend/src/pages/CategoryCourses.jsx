@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { coursesAPI } from '../services/api';
+import { coursesAPI, statsAPI } from '../services/api';
 import CourseCard from '../components/CourseCard';
 import { FiArrowLeft } from 'react-icons/fi';
 import './CategoryCourses.css';
@@ -19,10 +19,28 @@ export default function CategoryCourses() {
         setLoading(true);
         try {
             const res = await coursesAPI.getAll({ category: slug, limit: 100 });
-            setCourses(res.data.courses);
+            let fetchedCourses = res.data.courses;
+
+            if (fetchedCourses.length > 0) {
+                try {
+                    const statsRes = await statsAPI.getBatchStats(fetchedCourses.map(c => c.id));
+                    const statsMap = statsRes.data.stats;
+                    fetchedCourses = fetchedCourses.map(c => {
+                        const s = statsMap.find(sm => sm.courseId === c.id);
+                        return {
+                            ...c,
+                            averageRating: s?.averageRating || 0,
+                            enrollmentCount: s?.enrollmentCount || 0,
+                            totalRatings: s?.totalRatings || 0
+                        };
+                    });
+                } catch (err) { }
+            }
+
+            setCourses(fetchedCourses);
             // Extract category name from the first course
-            if (res.data.courses.length > 0 && res.data.courses[0].category) {
-                setCategoryName(res.data.courses[0].category.name);
+            if (fetchedCourses.length > 0 && fetchedCourses[0].category) {
+                setCategoryName(fetchedCourses[0].category.name);
             } else {
                 // Capitalize slug as fallback
                 setCategoryName(slug.charAt(0).toUpperCase() + slug.slice(1).replace(/-/g, ' '));

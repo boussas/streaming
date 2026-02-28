@@ -16,6 +16,8 @@ import TeacherDashboard from './pages/TeacherDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
 import MyLearning from './pages/MyLearning';
+import TeacherLiveStream from './pages/TeacherLiveStream';
+import LiveStreamViewer from './pages/LiveStreamViewer';
 
 function ProtectedRoute({ children, roles }) {
     const { user, loading, isAuthenticated } = useAuth();
@@ -102,6 +104,24 @@ export default function App() {
                     <Route path="/teacher" element={
                         <ProtectedRoute roles={['TEACHER', 'ADMIN']}>
                             <TeacherDashboard />
+                        </ProtectedRoute>
+                    } />
+
+                    <Route path="/live/broadcast" element={
+                        <ProtectedRoute roles={['TEACHER', 'ADMIN']}>
+                            <TeacherLiveStream />
+                        </ProtectedRoute>
+                    } />
+
+                    <Route path="/live/broadcast/:id" element={
+                        <ProtectedRoute roles={['TEACHER', 'ADMIN']}>
+                            <TeacherLiveStream />
+                        </ProtectedRoute>
+                    } />
+
+                    <Route path="/live/:id" element={
+                        <ProtectedRoute>
+                            <LiveStreamViewer />
                         </ProtectedRoute>
                     } />
 

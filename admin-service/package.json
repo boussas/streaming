@@ -1,0 +1,20 @@
+{
+    "name": "admin-service",
+    "version": "1.0.0",
+    "description": "Admin Dashboard and Statistics Service via API Composition",
+    "main": "src/app.js",
+    "scripts": {
+        "dev": "nodemon src/app.js",
+        "start": "node src/app.js"
+    },
+    "dependencies": {
+        "axios": "^1.6.7",
+        "cors": "^2.8.5",
+        "dotenv": "^16.4.1",
+        "express": "^4.18.2",
+        "jsonwebtoken": "^9.0.2"
+    },
+    "devDependencies": {
+        "nodemon": "^3.0.3"
+    }
+}

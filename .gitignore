@@ -80,3 +80,5 @@ docker-compose.override.yml
 *.seed
 *.pid.lock
 creds
+
+*.mp4

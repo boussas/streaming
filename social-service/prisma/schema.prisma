@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId  String
+  videoId String
+
+  @@index([userId])
+  @@index([videoId])
+}
+
+model Rating {
+  id        String   @id @default(uuid())
+  score     Int // 1-5 rating
+  review    String?
+  createdAt DateTime @default(now())
+
+  userId   String
+  courseId String
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+}
+
+model Playlist {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userId String
+  videos PlaylistVideo[]
+
+  @@index([userId])
+}
+
+model PlaylistVideo {
+  id        String   @id @default(uuid())
+  addedAt   DateTime @default(now())
+  order     Int      @default(0)
+
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  
+  videoId    String
+
+  @@unique([playlistId, videoId])
+  @@index([playlistId])
+  @@index([videoId])
+}

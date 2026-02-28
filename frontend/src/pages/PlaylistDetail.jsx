@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { playlistsAPI } from '../services/api';
+import { playlistsAPI, videosAPI } from '../services/api';
 import { FiPlay, FiUser, FiVideo, FiTrash2, FiLock, FiGlobe, FiArrowLeft } from 'react-icons/fi';
 import './PlaylistDetail.css';
 
@@ -17,7 +17,24 @@ export default function PlaylistDetail() {
     const loadPlaylist = async () => {
         try {
             const res = await playlistsAPI.getById(id);
-            setPlaylist(res.data.playlist);
+            const playlistData = res.data.playlist;
+
+            if (playlistData.videos && playlistData.videos.length > 0) {
+                const populatedVideos = await Promise.all(
+                    playlistData.videos.map(async (item) => {
+                        try {
+                            const videoRes = await videosAPI.getById(item.videoId);
+                            return { ...item, video: videoRes.data.video };
+                        } catch (err) {
+                            console.error(`Failed to load video ${item.videoId}`, err);
+                            return null;
+                        }
+                    })
+                );
+                playlistData.videos = populatedVideos.filter(v => v !== null && v.video);
+            }
+
+            setPlaylist(playlistData);
         } catch (error) {
             console.error('Error loading playlist:', error);
             navigate('/playlists');
@@ -81,11 +98,11 @@ export default function PlaylistDetail() {
                             <span className="course-order">{index + 1}</span>
 
                             <div className="course-thumbnail">
-                                {item.video.course.thumbnail ? (
+                                {item.video.course?.thumbnail ? (
                                     <img src={item.video.course.thumbnail} alt={item.video.course.title} />
                                 ) : (
                                     <div className="thumbnail-placeholder">
-                                        <FiPlay />
+                                        <span>{item.video.course?.title ? item.video.course.title[0] : ''}</span>
                                     </div>
                                 )}
                             </div>

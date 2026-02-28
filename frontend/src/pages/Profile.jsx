@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
+import { usersAPI } from '../services/api';
 import { FiUser, FiMail, FiSave } from 'react-icons/fi';
 import './Profile.css';
 
@@ -20,7 +20,7 @@ export default function Profile() {
         setMessage('');
 
         try {
-            await api.patch(`/users/${user.id}`, formData);
+            await usersAPI.update(user.id, formData);
             setMessage('Profil mis à jour !');
         } catch (error) {
             setMessage('Erreur lors de la mise à jour');

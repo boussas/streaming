@@ -468,13 +468,7 @@ export default function AdminDashboard() {
                                 <span className="stat-label">Vidéos</span>
                             </div>
                         </div>
-                        <div className="stat-card gradient-4">
-                            <div className="stat-icon"><FiClock /></div>
-                            <div className="stat-info">
-                                <span className="stat-value">{stats?.totalWatchTimeHours || 0}h {stats?.totalWatchTimeMinutes || 0}m</span>
-                                <span className="stat-label">Temps de visionnage</span>
-                            </div>
-                        </div>
+
                         <div className="stat-card gradient-1">
                             <div className="stat-icon"><FiList /></div>
                             <div className="stat-info">
@@ -482,13 +476,7 @@ export default function AdminDashboard() {
                                 <span className="stat-label">Playlists</span>
                             </div>
                         </div>
-                        <div className="stat-card gradient-2">
-                            <div className="stat-icon"><FiEye /></div>
-                            <div className="stat-info">
-                                <span className="stat-value">{stats?.totalWatchedVideos || 0}</span>
-                                <span className="stat-label">Vidéos visionnées</span>
-                            </div>
-                        </div>
+
                         <div className="stat-card gradient-3">
                             <div className="stat-icon"><FiHelpCircle /></div>
                             <div className="stat-info">
@@ -787,13 +775,6 @@ export default function AdminDashboard() {
                                         <tr key={course.id}>
                                             <td>
                                                 <div className="course-title-cell">
-                                                    {course.thumbnail && (
-                                                        <img
-                                                            src={course.thumbnail}
-                                                            alt=""
-                                                            className="course-thumb-small"
-                                                        />
-                                                    )}
                                                     <span>{course.title}</span>
                                                 </div>
                                             </td>
@@ -805,11 +786,20 @@ export default function AdminDashboard() {
                                                 </span>
                                             </td>
                                             <td>{course._count?.videos || 0}</td>
-                                            <td>{course._count?.enrollments || 0}</td>
+                                            <td>{course.enrollmentCount || 0}</td>
                                             <td>
                                                 <div className="rating-cell">
-                                                    <FiStar className="star-icon" />
-                                                    <span>{course.averageRating || '—'}</span>
+                                                    <div className="stars-mini">
+                                                        {[1, 2, 3, 4, 5].map((star) => (
+                                                            <FiStar
+                                                                key={star}
+                                                                className={star <= Math.round(course.averageRating || 0) ? 'star-filled' : 'star-empty'}
+                                                            />
+                                                        ))}
+                                                    </div>
+                                                    <span className="rating-value">
+                                                        {course.averageRating ? Number(course.averageRating).toFixed(1) : '0.0'}
+                                                    </span>
                                                 </div>
                                             </td>
                                             <td>
@@ -948,87 +938,10 @@ export default function AdminDashboard() {
                     ) : (
                         <>
 
-                            {/* Top Viewers */}
-                            <div className="activity-section">
-                                <h3><FiTrendingUp /> Top spectateurs</h3>
-                                <div className="users-table">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Utilisateur</th>
-                                                <th>Rôle</th>
-                                                <th>Temps de visionnage</th>
-                                                <th>Vidéos</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {activityData.topViewers.map((viewer, i) => (
-                                                <tr key={viewer.userId}>
-                                                    <td>
-                                                        <div className="viewer-info">
-                                                            <span className="viewer-rank">#{i + 1}</span>
-                                                            <div>
-                                                                <strong>{viewer.firstName} {viewer.lastName}</strong>
-                                                                <span className="moderation-email">{viewer.email}</span>
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td>
-                                                        <span className={`badge badge-${viewer.role.toLowerCase()}`}>
-                                                            {viewer.role}
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <span className="watch-time-badge">
-                                                            <FiClock /> {viewer.hours}h {viewer.minutes}m
-                                                        </span>
-                                                    </td>
-                                                    <td>{viewer.videosWatched}</td>
-                                                </tr>
-                                            ))}
-                                            {activityData.topViewers.length === 0 && (
-                                                <tr><td colSpan={4} className="empty-message">Aucune activité</td></tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
 
-                            {/* Per-Course Watch Time */}
-                            <div className="activity-section">
-                                <h3><FiBook /> Temps de visionnage par cours</h3>
-                                <div className="users-table">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Cours</th>
-                                                <th>Temps total</th>
-                                                <th>Nombre de vues</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {activityData.courseWatchTimes.map(course => (
-                                                <tr key={course.courseId}>
-                                                    <td><strong>{course.title}</strong></td>
-                                                    <td>
-                                                        <span className="watch-time-badge">
-                                                            <FiClock /> {course.hours}h {course.minutes}m
-                                                        </span>
-                                                    </td>
-                                                    <td>{course.viewCount}</td>
-                                                </tr>
-                                            ))}
-                                            {activityData.courseWatchTimes.length === 0 && (
-                                                <tr><td colSpan={3} className="empty-message">Aucune activité</td></tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
 
                             {/* Recent Activity */}
                             <div className="activity-section">
-                                <h3><FiActivity /> Activité récente</h3>
                                 <div className="activity-feed">
                                     {activityData.recentActivity.map((act, i) => (
                                         <div key={i} className={`activity-feed-item activity-type-${act.type}`}>
@@ -1038,6 +951,7 @@ export default function AdminDashboard() {
                                                 {act.type === 'video_uploaded' && <FiUpload />}
                                                 {act.type === 'playlist_created' && <FiList />}
                                                 {act.type === 'comment' && <FiMessageSquare />}
+                                                {act.type === 'rating' && <FiStar />}
                                             </div>
                                             <div className="activity-feed-content">
                                                 {act.type === 'watch' && (
@@ -1073,6 +987,14 @@ export default function AdminDashboard() {
                                                         <span className="activity-highlight">{act.context}</span>
                                                         <br />
                                                         <span className="comment-preview">"{act.detail}"</span>
+                                                    </p>
+                                                )}
+                                                {act.type === 'rating' && (
+                                                    <p>
+                                                        <strong>{act.user}</strong> a noté{' '}
+                                                        <span className="activity-highlight">{act.context}</span>
+                                                        <br />
+                                                        <span className="comment-preview">{act.detail}</span>
                                                     </p>
                                                 )}
                                                 <div className="activity-feed-meta">

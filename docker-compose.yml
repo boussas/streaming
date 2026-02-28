@@ -1,0 +1,234 @@
+services:
+  # -------------------------------------
+  # Infrastructure (Databases)
+  # -------------------------------------
+  iam-db:
+    image: postgres:15-alpine
+    container_name: streaming-iam-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: iam_db
+    volumes:
+      - iam_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  catalog-db:
+    image: postgres:15-alpine
+    container_name: streaming-catalog-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: catalog_db
+    volumes:
+      - catalog_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  learning-db:
+    image: postgres:15-alpine
+    container_name: streaming-learning-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: learning_db
+    volumes:
+      - learning_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  social-db:
+    image: postgres:15-alpine
+    container_name: streaming-social-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: social_db
+    volumes:
+      - social_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  media-db:
+    image: postgres:15-alpine
+    container_name: streaming-media-db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: media_db
+    volumes:
+      - media_data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: streaming-zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - streaming-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: streaming-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - streaming-network
+
+  # -------------------------------------
+  # Microservices (direct access)
+  # -------------------------------------
+  iam-service:
+    build:
+      context: ./iam-service
+      dockerfile: Dockerfile
+    container_name: streaming-iam-service
+    ports:
+      - "3001:3001"
+    environment:
+      - DATABASE_URL=postgresql://root:password@iam-db:5432/iam_db
+      - JWT_SECRET=supersecret123
+      - PORT=3001
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - iam-db
+      - kafka
+    networks:
+      - streaming-network
+
+  catalog-service:
+    build:
+      context: ./catalog-service
+      dockerfile: Dockerfile
+    container_name: streaming-catalog-service
+    ports:
+      - "3002:3002"
+    environment:
+      - DATABASE_URL=postgresql://root:password@catalog-db:5432/catalog_db
+      - JWT_SECRET=supersecret123
+      - PORT=3002
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - catalog-db
+      - kafka
+    volumes:
+      - ./uploads:/app/uploads
+    networks:
+      - streaming-network
+
+  learning-service:
+    build:
+      context: ./learning-service
+      dockerfile: Dockerfile
+    container_name: streaming-learning-service
+    ports:
+      - "3003:3003"
+    environment:
+      - DATABASE_URL=postgresql://root:password@learning-db:5432/learning_db
+      - JWT_SECRET=supersecret123
+      - PORT=3003
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - learning-db
+      - kafka
+    networks:
+      - streaming-network
+
+  social-service:
+    build:
+      context: ./social-service
+      dockerfile: Dockerfile
+    container_name: streaming-social-service
+    ports:
+      - "3004:3004"
+    environment:
+      - DATABASE_URL=postgresql://root:password@social-db:5432/social_db
+      - JWT_SECRET=supersecret123
+      - PORT=3004
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - social-db
+      - kafka
+    networks:
+      - streaming-network
+
+  media-service:
+    build:
+      context: ./media-service
+      dockerfile: Dockerfile
+    container_name: streaming-media-service
+    ports:
+      - "3005:3005"
+    environment:
+      - DATABASE_URL=postgresql://root:password@media-db:5432/media_db
+      - JWT_SECRET=supersecret123
+      - PORT=3005
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - media-db
+      - kafka
+    volumes:
+      - ./uploads:/app/uploads
+    networks:
+      - streaming-network
+
+  admin-service:
+    build:
+      context: ./admin-service
+      dockerfile: Dockerfile
+    container_name: streaming-admin-service
+    ports:
+      - "3006:3006"
+    environment:
+      - JWT_SECRET=supersecret123
+      - PORT=3006
+    depends_on:
+      - iam-service
+      - catalog-service
+      - learning-service
+      - social-service
+      - media-service
+    networks:
+      - streaming-network
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: streaming-nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./uploads:/var/www/streaming:ro
+    depends_on:
+      - media-service
+    networks:
+      - streaming-network
+
+volumes:
+  iam_data:
+  catalog_data:
+  learning_data:
+  social_data:
+  media_data:
+
+
+networks:
+  streaming-network:
+    driver: bridge

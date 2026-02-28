@@ -49,8 +49,21 @@ export default function TeacherDashboard() {
                 coursesAPI.getMyCourses(),
                 categoriesAPI.getAll()
             ]);
-            setStats(statsRes.data.stats);
-            setCourses(coursesRes.data.courses);
+            const teacherStats = statsRes.data.stats;
+            const coursesData = coursesRes.data.courses;
+
+            // Merge stats into courses list
+            const enrichedCourses = coursesData.map(course => {
+                const courseStats = teacherStats.courses?.find(s => s.id === course.id);
+                return {
+                    ...course,
+                    enrollmentCount: courseStats?.enrollmentCount || 0,
+                    averageRating: courseStats?.averageRating || 0
+                };
+            });
+
+            setStats(teacherStats);
+            setCourses(enrichedCourses);
             setCategories(categoriesRes.data.categories || []);
         } catch (error) {
             console.error('Error loading data:', error);
@@ -410,7 +423,7 @@ export default function TeacherDashboard() {
                                     <div className="course-thumb-wrapper">
                                         <div className="course-thumb-mini">
                                             {course.thumbnail ? (
-                                                <img src={course.thumbnail} alt={course.title} />
+                                                <img src={course.thumbnail.startsWith('http') ? course.thumbnail : `http://${window.location.hostname}:8080${course.thumbnail}`} alt={course.title} />
                                             ) : (
                                                 <div className="thumb-placeholder"><FiImage /></div>
                                             )}
@@ -432,7 +445,7 @@ export default function TeacherDashboard() {
                                                 {course.status === 'PUBLISHED' ? 'Publié' : course.status === 'DRAFT' ? 'Brouillon' : 'Archivé'}
                                             </span>
                                             <span>{course._count?.videos || 0} vidéos</span>
-                                            <span>{course._count?.enrollments || 0} étudiants</span>
+                                            <span>{course.enrollmentCount || 0} étudiants</span>
                                         </div>
                                     </div>
                                     <div className="course-actions">
@@ -526,7 +539,7 @@ export default function TeacherDashboard() {
                                                                     <span className="item-meta">{formatFileSize(doc.fileSize)}</span>
                                                                 </div>
                                                                 <div className="item-actions">
-                                                                    <a href={doc.filePath} target="_blank" rel="noopener noreferrer" className="btn-icon">
+                                                                    <a href={doc.filePath.startsWith('http') ? doc.filePath : `http://${window.location.hostname}:8080/uploads/documents/${doc.filename}`} target="_blank" rel="noopener noreferrer" className="btn-icon">
                                                                         <FiDownload />
                                                                     </a>
                                                                     <button className="btn-icon danger" onClick={() => handleDeleteDocument(doc.id, course.id)}>

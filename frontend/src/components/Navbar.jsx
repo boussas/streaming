@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FiHome, FiGrid, FiUser, FiLogOut, FiPlay, FiSettings, FiSun, FiMoon, FiBook, FiFolder, FiMenu, FiX } from 'react-icons/fi';
+import { FiHome, FiGrid, FiUser, FiLogOut, FiPlay, FiSettings, FiSun, FiMoon, FiBook, FiFolder, FiMenu, FiX, FiRadio } from 'react-icons/fi';
 import './Navbar.css';
 
 export default function Navbar() {
@@ -55,7 +55,7 @@ export default function Navbar() {
                         <span>Catégories</span>
                     </Link>
 
-                    {user && user._count?.enrollments > 0 && (
+                    {user && user.role === 'STUDENT' && (
                         <Link to="/my-learning" className="nav-link">
                             <FiBook />
                             <span>Mon Apprentissage</span>
@@ -73,6 +73,13 @@ export default function Navbar() {
                         <Link to="/teacher" className="nav-link">
                             <FiSettings />
                             <span>Mes Cours</span>
+                        </Link>
+                    )}
+
+                    {(isTeacher || isAdmin) && (
+                        <Link to="/live/broadcast" className="nav-link nav-link-live">
+                            <FiRadio />
+                            <span>Live</span>
                         </Link>
                     )}
 
@@ -126,7 +133,7 @@ export default function Navbar() {
                     <Link to="/categories" className="mobile-link">
                         <FiFolder /> Catégories
                     </Link>
-                    {user && user._count?.enrollments > 0 && (
+                    {user && user.role === 'STUDENT' && (
                         <Link to="/my-learning" className="mobile-link">
                             <FiBook /> Mon Apprentissage
                         </Link>
@@ -139,6 +146,11 @@ export default function Navbar() {
                     {isTeacher && !isAdmin && (
                         <Link to="/teacher" className="mobile-link">
                             <FiSettings /> Mes Cours
+                        </Link>
+                    )}
+                    {(isTeacher || isAdmin) && (
+                        <Link to="/live/broadcast" className="mobile-link">
+                            <FiRadio /> Live
                         </Link>
                     )}
                     {isAdmin && (

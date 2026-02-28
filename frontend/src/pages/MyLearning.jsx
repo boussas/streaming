@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { coursesAPI } from '../services/api';
+import { coursesAPI, statsAPI } from '../services/api';
 import CourseCard from '../components/CourseCard';
 import { FiX } from 'react-icons/fi';
-import './Courses.css'; // Reuse courses styling
+import './Courses.css';
+import './MyLearning.css';
 
 export default function MyLearning() {
     const [enrollments, setEnrollments] = useState([]);
@@ -15,7 +16,46 @@ export default function MyLearning() {
     const loadEnrollments = async () => {
         try {
             const response = await coursesAPI.getMyEnrollments();
-            setEnrollments(response.data.enrollments);
+            const rawEnrollments = response.data.enrollments;
+
+            // Since learning-service only returns courseId, we need to fetch details for each
+            const populated = await Promise.all(
+                rawEnrollments.map(async (enr) => {
+                    try {
+                        const courseRes = await coursesAPI.getById(enr.courseId);
+                        return { ...enr, course: courseRes.data.course };
+                    } catch (e) {
+                        return { ...enr, course: { id: enr.courseId, title: 'Course not found', deleted: true } };
+                    }
+                })
+            );
+
+            // Fetch and merge stats
+            if (populated.length > 0) {
+                try {
+                    const courseIds = populated.map(p => p.courseId);
+                    const statsRes = await statsAPI.getBatchStats(courseIds);
+                    const statsMap = statsRes.data.stats;
+
+                    const enriched = populated.map(p => {
+                        const s = statsMap.find(sm => sm.courseId === p.courseId);
+                        return {
+                            ...p,
+                            course: {
+                                ...p.course,
+                                averageRating: s?.averageRating || 0,
+                                enrollmentCount: s?.enrollmentCount || 0,
+                                totalRatings: s?.totalRatings || 0
+                            }
+                        };
+                    });
+                    setEnrollments(enriched);
+                } catch (err) {
+                    setEnrollments(populated);
+                }
+            } else {
+                setEnrollments(populated);
+            }
         } catch (error) {
             console.error('Error loading enrollments:', error);
         } finally {
@@ -30,7 +70,7 @@ export default function MyLearning() {
 
         try {
             await coursesAPI.unenroll(courseId);
-            setEnrollments(prev => prev.filter(enr => enr.course.id !== courseId));
+            setEnrollments(prev => prev.filter(enr => enr.courseId !== courseId));
         } catch (error) {
             console.error('Error unenrolling:', error);
         }
@@ -59,29 +99,16 @@ export default function MyLearning() {
                 ) : (
                     <div className="courses-grid">
                         {enrollments.map(enrollment => (
-                            <div key={enrollment.course.id} className="learning-card-wrapper" style={{ position: 'relative' }}>
+                            <div key={enrollment.course.id} className="learning-card-container">
                                 <CourseCard course={enrollment.course} />
-                                <button
-                                    className="btn-icon danger"
-                                    style={{
-                                        position: 'absolute',
-                                        top: '10px',
-                                        right: '10px',
-                                        zIndex: 10,
-                                        background: 'rgba(0,0,0,0.6)',
-                                        color: '#ff4d4d',
-                                        borderRadius: '50%',
-                                        width: '32px',
-                                        height: '32px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center'
-                                    }}
-                                    onClick={(e) => handleUnenroll(enrollment.course.id, e)}
-                                    title="Se désinscrire"
-                                >
-                                    <FiX />
-                                </button>
+                                <div className="learning-card-footer">
+                                    <button
+                                        className="unenroll-btn"
+                                        onClick={(e) => handleUnenroll(enrollment.course.id, e)}
+                                    >
+                                        <FiX /> Se désinscrire
+                                    </button>
+                                </div>
                             </div>
                         ))}
                     </div>

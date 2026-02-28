@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { coursesAPI, categoriesAPI } from '../services/api';
+import { coursesAPI, categoriesAPI, statsAPI } from '../services/api';
 import CourseCard from '../components/CourseCard';
 import { FiChevronLeft, FiChevronRight, FiSearch } from 'react-icons/fi';
 import './Courses.css';
@@ -78,7 +78,26 @@ export default function Courses() {
                 coursesAPI.getAll({ limit: 100 }),
                 categoriesAPI.getAll()
             ]);
-            setCourses(coursesRes.data.courses);
+
+            let fetchedCourses = coursesRes.data.courses;
+
+            if (fetchedCourses.length > 0) {
+                try {
+                    const statsRes = await statsAPI.getBatchStats(fetchedCourses.map(c => c.id));
+                    const statsMap = statsRes.data.stats;
+                    fetchedCourses = fetchedCourses.map(c => {
+                        const s = statsMap.find(sm => sm.courseId === c.id);
+                        return {
+                            ...c,
+                            averageRating: s?.averageRating || 0,
+                            enrollmentCount: s?.enrollmentCount || 0,
+                            totalRatings: s?.totalRatings || 0
+                        };
+                    });
+                } catch (err) { }
+            }
+
+            setCourses(fetchedCourses);
             setCategories(categoriesRes.data.categories);
         } catch (error) {
             console.error('Error loading data:', error);

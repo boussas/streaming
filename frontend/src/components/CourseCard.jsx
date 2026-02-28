@@ -14,7 +14,7 @@ export default function CourseCard({ course }) {
         <Link to={`/courses/${course.id}`} className="course-card">
             <div className="course-thumbnail">
                 {course.thumbnail ? (
-                    <img src={course.thumbnail} alt={course.title} />
+                    <img src={course.thumbnail.startsWith('http') ? course.thumbnail : `http://${window.location.hostname}:8080${course.thumbnail}`} alt={course.title} />
                 ) : (
                     <div className="thumbnail-placeholder">
                         <span>{course.title[0]}</span>
@@ -43,7 +43,7 @@ export default function CourseCard({ course }) {
                             />
                         ))}
                     </div>
-                    <span className="rating-count">({course._count?.ratings || 0})</span>
+                    <span className="rating-count">({course.enrollmentCount || 0})</span>
                 </div>
             </div>
         </Link>

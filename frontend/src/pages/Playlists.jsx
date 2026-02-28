@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { playlistsAPI } from '../services/api';
-import { FiPlus, FiTrash2, FiLock, FiGlobe } from 'react-icons/fi';
+import { FiPlus, FiTrash2, FiLock, FiGlobe, FiImage, FiPlay } from 'react-icons/fi';
 import './Playlists.css';
 
 export default function Playlists() {
@@ -74,7 +74,7 @@ export default function Playlists() {
                             <div className="playlist-header">
                                 <h3>{playlist.name}</h3>
                             </div>
-                            <p className="playlist-count">{playlist._count?.videos || 0} vidéos</p>
+                            <p className="playlist-count">{playlist.videos?.length || 0} vidéos</p>
                             <div className="playlist-actions">
                                 <Link to={`/playlists/${playlist.id}`} className="btn btn-secondary">
                                     Voir
